@@ -2,7 +2,7 @@
 
 export type Rota = 'inicio' | 'lancar' | 'ajustes' | 'atalho' | 'categorias' | 'onboarding' | 'diagnostico' | 'fixos' | 'metas' | 'dividas' | 'assinaturas' | 'fatura' | 'posso-comprar' | 'parametros' | 'calendario' | 'fechamento' | 'checkin' | 'dia-do-pagamento' | 'lembretes' | 'backup' | 'ese' | 'instalar';
 
-export const ROTAS: readonly Rota[] = ['lancar', 'ajustes', 'atalho', 'categorias', 'onboarding', 'diagnostico', 'fixos', 'metas', 'dividas', 'assinaturas', 'fatura', 'posso-comprar', 'parametros', 'calendario', 'fechamento', 'checkin', 'dia-do-pagamento', 'lembretes', 'backup', 'ese', 'instalar'];
+const ROTAS: readonly Rota[] = ['lancar', 'ajustes', 'atalho', 'categorias', 'onboarding', 'diagnostico', 'fixos', 'metas', 'dividas', 'assinaturas', 'fatura', 'posso-comprar', 'parametros', 'calendario', 'fechamento', 'checkin', 'dia-do-pagamento', 'lembretes', 'backup', 'ese', 'instalar'];
 
 export function rotaAtual(): Rota {
   const base = import.meta.env.BASE_URL;
@@ -26,3 +26,5 @@ export function navegar(rota: Rota, substituir = false): void {
 export function enderecoCompleto(rota: Rota): string {
   return new URL(enderecoDaRota(rota), window.location.origin).toString();
 }
+
+export { ROTAS };

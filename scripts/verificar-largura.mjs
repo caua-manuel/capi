@@ -61,7 +61,7 @@ try {
     await conferir('lancar', '[role="dialog"]');
     const rotas = await pagina.evaluate(async () => (await import('/src/telas/rotas.ts')).ROTAS);
     for (const rota of ['', ...rotas.filter((r) => !['fatura', 'lancar', 'instalar'].includes(r))]) {
-      await conferir(rota);
+      await conferir(rota, rota === 'lancamentos-da-fatura' ? '.lancamentos-da-fatura .item-lancamento' : undefined);
     }
     await contexto.close();
   }
