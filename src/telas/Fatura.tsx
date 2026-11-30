@@ -3,7 +3,7 @@ import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import type { Categoria } from '../dominio/categorias';
 import type { Cartao, PrevisaoDeFatura } from '../motor/previsao';
 import { Valor } from './discreto';
-import { nomeDoMes } from './formato';
+import { nomeDaLoja, nomeDoMes } from './formato';
 import { navegar } from './rotas';
 import { Evolucao } from './Evolucao';
 import type { EvolucaoDaFatura } from '../motor/evolucao';
@@ -78,7 +78,7 @@ export function Fatura({ previsao, evolucao, cartao, categorias, onSalvarCartao 
                       <div className="barra-progresso" aria-hidden="true"><div style={{ width: `${previsao.total > 0 ? (c.total / previsao.total) * 100 : 0}%` }} /></div>
                       <ul className="lojas-da-categoria">
                         {c.lojas.map((l) => (
-                          <li key={l.loja}><span>{l.loja}</span><span className="num"><Valor centavos={l.total} /></span></li>
+                          <li key={l.loja}><span>{nomeDaLoja(l.loja)}</span><span className="num"><Valor centavos={l.total} /></span></li>
                         ))}
                       </ul>
                     </li>

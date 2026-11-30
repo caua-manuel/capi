@@ -1,4 +1,9 @@
 import type { Centavos } from '../motor/dinheiro';
+import { lojaPreenchida } from '../dominio/lancamento';
+
+export function nomeDaLoja(loja: string): string {
+  return lojaPreenchida(loja) || 'Sem loja';
+}
 
 const reais = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 

@@ -9,7 +9,7 @@ import type { Aviso } from '../motor/avisos';
 import type { CompraEmEspera } from '../motor/compra';
 import { ListaDeAvisos } from '../componentes/Avisos';
 import { Valor, useModoDiscreto } from './discreto';
-import { hoje, nomeDoMes, rotuloDaData, saudacao, semanaDoMes } from './formato';
+import { hoje, nomeDaLoja, nomeDoMes, rotuloDaData, saudacao, semanaDoMes } from './formato';
 import type { CapiDoDia } from '../motor/capiDoDia';
 import type { AtualizacaoDoCapi } from '../atualizacaoDoCapi';
 
@@ -300,7 +300,7 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
               <li key={l.id}>
                 <button type="button" className="item-lancamento" onClick={() => onEditar(l)}>
                   <span className="item-texto">
-                    <span className="item-loja">{l.loja}</span>
+                    <span className="item-loja">{nomeDaLoja(l.loja)}</span>
                     <span className="rotulo">{nomeDaCategoria(l.categoriaId)} · {rotuloDaData(l.data)}</span>
                   </span>
                   <span className="num item-valor"><Valor centavos={l.valor} /></span>

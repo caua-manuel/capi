@@ -1,7 +1,7 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
-import type { Lancamento } from '../dominio/lancamento';
+import { lojaPreenchida, type Lancamento } from '../dominio/lancamento';
 import { dataNoMes, diferencaEmDias, diferencaEmMeses, mesDaData, somarDias, somarMeses } from './datas';
 import type { Centavos } from './dinheiro';
 import { fixosDoMes } from './fixos';
@@ -117,7 +117,8 @@ export function preverFatura(e: EntradaDaPrevisao): PrevisaoDeFatura {
   for (const i of itens) {
     const c = porCategoria.get(i.categoriaId) ?? { total: 0, lojas: new Map() };
     c.total += i.valor;
-    c.lojas.set(i.loja, (c.lojas.get(i.loja) ?? 0) + i.valor);
+    const loja = lojaPreenchida(i.loja);
+    c.lojas.set(loja, (c.lojas.get(loja) ?? 0) + i.valor);
     porCategoria.set(i.categoriaId, c);
   }
 

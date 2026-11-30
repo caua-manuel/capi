@@ -2,6 +2,11 @@ import type { Centavos } from '../motor/dinheiro';
 
 export type OrigemDoLancamento = 'manual' | 'applepay' | 'importacao';
 
+export function lojaPreenchida(loja: string): string {
+  const nome = loja.trim();
+  return nome === 'Sem nome' ? '' : nome;
+}
+
 export interface Lancamento {
   id: string;
   valor: Centavos;
