@@ -3,6 +3,7 @@ import type { Fatura, LinhaDeFatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
 import type { Lancamento } from '../dominio/lancamento';
 import { ana, rodar } from './teste/pessoas';
+import { ciclosDosLancamentos, filtrarLancamentosDaFatura } from './previsao';
 
 // Dados fictícios. Nenhuma fatura real.
 const cartao = { diaDeFechamento: 5, diaDeVencimento: 15 };
@@ -16,6 +17,32 @@ const linha = (data: string, loja: string, valor: number, extra: Partial<LinhaDe
 const fatura = (fechamento: string, linhas: LinhaDeFatura[]): Fatura => ({ id: fechamento, fechamento, vencimento: fechamento, linhas });
 const fixo = (id: string, valor: number, dia: number, forma: 'cartao' | 'fora', categoriaId = 'treino'): Fixo => ({
   id, versoes: [{ aPartirDe: '2026-01', nome: id, valor, dia, categoriaId, forma }],
+});
+
+describe('Lançamentos da Fatura', () => {
+  it('agrupa pelo fechamento, inclui ciclos antigos e vazios e exclui Pix e ciclos futuros', () => {
+    const noFechamento = gasto(2000, 'compras', '2026-12-05', 'Loja', { origem: 'applepay' });
+    const aposFechamento = gasto(1000, 'compras', '2026-12-06');
+    const antigo = gasto(4000, 'mercado', '2026-08-07', 'Mercado', { origem: 'importacao' });
+    const pix = gasto(3000, 'pix-pessoas', '2026-12-10');
+    const pixAntigo = gasto(3000, 'pix-pessoas', '2026-01-10');
+    const futura = gasto(5100, 'compras', '2027-01-06', 'Loja', { parcela: { atual: 2, total: 3 } });
+    const ciclos = ciclosDosLancamentos('2026-12-10', cartao, [pix, pixAntigo, antigo, noFechamento, futura, aposFechamento]);
+    expect(ciclos.map((c) => c.ate)).toEqual(['2027-01-05', '2026-12-05', '2026-11-05', '2026-10-05', '2026-09-05']);
+    expect(ciclos.map((c) => c.lancamentos)).toEqual([[aposFechamento], [noFechamento], [], [], [antigo]]);
+  });
+
+  it('soma as Categorias selecionadas e oferece as quatro ordens', () => {
+    const antiga = gasto(4000, 'compras', '2026-12-06');
+    const recente = gasto(3000, 'mercado', '2026-12-10');
+    const outra = gasto(1000, 'delivery', '2026-12-09');
+    const lancamentos = [outra, antiga, recente];
+    const categorias = ['compras', 'mercado'];
+    expect(filtrarLancamentosDaFatura(lancamentos, categorias, 'recente')).toEqual({ lista: [recente, antiga], total: 7000 });
+    expect(filtrarLancamentosDaFatura(lancamentos, categorias, 'antiga').lista).toEqual([antiga, recente]);
+    expect(filtrarLancamentosDaFatura(lancamentos, categorias, 'maior').lista).toEqual([antiga, recente]);
+    expect(filtrarLancamentosDaFatura(lancamentos, [], 'menor')).toEqual({ lista: [outra, recente, antiga], total: 8000 });
+  });
 });
 
 describe('Ciclo da Fatura', () => {

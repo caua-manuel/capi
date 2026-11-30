@@ -59,6 +59,42 @@ export function cicloDaFatura(hoje: string, cartao: Cartao) {
   return { de, ate, vencimento: dataNoMes(mesDoVencimento, cartao.diaDeVencimento) };
 }
 
+export function ciclosDosLancamentos(hoje: string, cartao: Cartao, lancamentos: readonly Lancamento[]) {
+  const mesAtual = mesDaData(cicloDaFatura(hoje, cartao).ate);
+  const porMes = new Map<string, Lancamento[]>();
+  let primeiroMes = somarMeses(mesAtual, -1);
+  for (const lancamento of lancamentos) {
+    if (!noCartao(lancamento)) continue;
+    const mes = mesDaData(cicloDaFatura(lancamento.data, cartao).ate);
+    if (mes > mesAtual) continue;
+    const lista = porMes.get(mes) ?? [];
+    lista.push(lancamento);
+    porMes.set(mes, lista);
+    if (mes < primeiroMes) primeiroMes = mes;
+  }
+
+  const ciclos = [];
+  for (let mes = mesAtual; mes >= primeiroMes; mes = somarMeses(mes, -1)) {
+    ciclos.push({ ...cicloDaFatura(`${mes}-01`, cartao), lancamentos: porMes.get(mes) ?? [] });
+  }
+  return ciclos;
+}
+
+export type OrdemDosLancamentos = 'recente' | 'antiga' | 'maior' | 'menor';
+
+const maisRecente = (a: Lancamento, b: Lancamento) => b.data.localeCompare(a.data) || b.criadoEm.localeCompare(a.criadoEm);
+const compararLancamentos: Record<OrdemDosLancamentos, (a: Lancamento, b: Lancamento) => number> = {
+  recente: maisRecente,
+  antiga: (a, b) => maisRecente(b, a),
+  maior: (a, b) => b.valor - a.valor || maisRecente(a, b),
+  menor: (a, b) => a.valor - b.valor || maisRecente(a, b),
+};
+
+export function filtrarLancamentosDaFatura(lancamentos: readonly Lancamento[], categorias: readonly string[], ordem: OrdemDosLancamentos) {
+  const lista = lancamentos.filter((l) => categorias.length === 0 || categorias.includes(l.categoriaId));
+  return { lista: lista.sort(compararLancamentos[ordem]), total: lista.reduce((soma, l) => soma + l.valor, 0) };
+}
+
 export interface EntradaDaPrevisao {
   hoje: string;
   cartao: Cartao;

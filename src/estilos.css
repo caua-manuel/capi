@@ -329,6 +329,22 @@ a { color: var(--bl); text-decoration: none; }
 .fatura-coluna .situacao.atencao { color: var(--warn); font-weight: 600; }
 .fatura-coluna .situacao.ruim { color: var(--bad); font-weight: 600; }
 .fatura-vazia { padding: 4px 10px 0; color: var(--tx2); font-size: 14px; }
+
+.cartao-categorias-da-fatura { position: relative; margin: 12px 0 0; }
+.abrir-categorias-da-fatura {
+  width: 100%; min-height: 44px; padding: 0; border: 0; background: none;
+  display: flex; align-items: center; justify-content: space-between; font: inherit;
+}
+.abrir-categorias-da-fatura::after { content: ''; position: absolute; inset: 0; border-radius: 26px; }
+.abrir-categorias-da-fatura:active { transform: none; }
+.cartao-categorias-da-fatura:active { transform: scale(.97); }
+.lancamentos-da-fatura { gap: 12px; }
+.lancamentos-da-fatura .cartao, .lancamentos-da-fatura .cartao-destaque { margin: 0; }
+.lancamentos-da-fatura .numero-grande { overflow-wrap: anywhere; }
+.lancamentos-da-fatura .item-texto { overflow-wrap: anywhere; }
+.fatura-sem-lancamentos { display: grid; justify-items: center; text-align: center; color: var(--tx2); }
+.fatura-sem-lancamentos .capi { height: 92px; }
+.fatura-sem-lancamentos p { margin: 8px 0 0; }
 .chip-pequeno { height: 36px; margin: 12px 10px 0; padding: 0 14px; border-radius: 18px; border: none; background: var(--marinho-chip, var(--hero2)); color: #FFFFFF; font-weight: 600; font-size: 13px; }
 :root[data-tema="escuro"] .fatura-coluna + .fatura-coluna { border-left-color: rgba(255, 255, 255, .1); }
 :root[data-tema="escuro"] .chip-pequeno { background: var(--bl); color: #0B1530; }
