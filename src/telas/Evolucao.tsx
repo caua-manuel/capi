@@ -51,19 +51,21 @@ export function Evolucao({ evolucao }: { evolucao: EvolucaoDaFatura }) {
             {GRUPOS.map(({ grupo, cor }) => <li key={grupo}><i style={{ background: cor }} />{NOMES_DOS_GRUPOS[grupo]}</li>)}
             <li>O mês de hoje, mais claro, ainda está em andamento.</li>
           </ul>
-          <table className="so-leitor">
-            <caption>Gastos no cartão por mês e por Grupo</caption>
-            <thead><tr><th>Mês</th>{GRUPOS.map(({ grupo }) => <th key={grupo}>{NOMES_DOS_GRUPOS[grupo]}</th>)}<th>Total</th></tr></thead>
-            <tbody>
-              {evolucao.meses.map((m) => (
-                <tr key={m.mes}>
-                  <th>{mesCurto(m.mes)}{m.emAndamento ? ' (em andamento)' : ''}</th>
-                  {GRUPOS.map(({ grupo }) => <td key={grupo}><Valor centavos={m.porGrupo[grupo]} /></td>)}
-                  <td><Valor centavos={m.total} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="so-leitor">
+            <table>
+              <caption>Gastos no cartão por mês e por Grupo</caption>
+              <thead><tr><th>Mês</th>{GRUPOS.map(({ grupo }) => <th key={grupo}>{NOMES_DOS_GRUPOS[grupo]}</th>)}<th>Total</th></tr></thead>
+              <tbody>
+                {evolucao.meses.map((m) => (
+                  <tr key={m.mes}>
+                    <th>{mesCurto(m.mes)}{m.emAndamento ? ' (em andamento)' : ''}</th>
+                    {GRUPOS.map(({ grupo }) => <td key={grupo}><Valor centavos={m.porGrupo[grupo]} /></td>)}
+                    <td><Valor centavos={m.total} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : (
         <p className="texto-2" style={{ margin: '12px 0 0' }}>Quando houver gastos no cartão, o gráfico aparece aqui.</p>

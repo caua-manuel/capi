@@ -26,3 +26,5 @@ export function navegar(rota: Rota, substituir = false): void {
 export function enderecoCompleto(rota: Rota): string {
   return new URL(enderecoDaRota(rota), window.location.origin).toString();
 }
+
+export { ROTAS };
