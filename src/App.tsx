@@ -11,7 +11,7 @@ import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
 import { descartarPendenteDoAtalho, listarPendentesDoAtalho, salvarPendenteComoLancamento } from './repositorio/pendentes';
-import { apagarComSeguintes, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamento } from './repositorio/lancamentos';
+import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamento } from './repositorio/lancamentos';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
@@ -33,7 +33,8 @@ import type { Fatura } from './dominio/fatura';
 import { listarFaturas } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
 import { Fatura as TelaFatura } from './telas/Fatura';
-import type { Cartao } from './motor/previsao';
+import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
+import { ciclosDosLancamentos, type Cartao } from './motor/previsao';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
@@ -240,6 +241,26 @@ export function App() {
     // Primeira vez no app: começa pelo Onboarding.
     if (!o && lista.length === 0 && rotaAtual() === 'inicio') navegar('onboarding', true);
   }, [mes]);
+
+  const [historicoDaFatura, setHistoricoDaFatura] = useState<Lancamento[] | 'erro' | null>(null);
+  useEffect(() => {
+    if (rota !== 'lancamentos-da-fatura') {
+      setHistoricoDaFatura(null);
+      return;
+    }
+    if (!cartao) return;
+    let ativo = true;
+    void listarLancamentos().then(
+      (lista) => { if (ativo) setHistoricoDaFatura(lista); },
+      () => { if (ativo) setHistoricoDaFatura('erro'); },
+    );
+    return () => { ativo = false; };
+    // A atualização de recentes também sinaliza gravações em ciclos antigos.
+  }, [rota, cartao, recentes]);
+
+  const ciclosDaFatura = useMemo(() => (
+    cartao && Array.isArray(historicoDaFatura) ? ciclosDosLancamentos(hoje(), cartao, historicoDaFatura) : null
+  ), [cartao, historicoDaFatura]);
 
   const entradaDoMotor = useMemo<EntradaDoMotor | null>(() => {
     if (!onboarding) return null;
@@ -486,6 +507,12 @@ export function App() {
       {rota === 'fatura' && (
         <TelaFatura previsao={saida?.previsao ?? null} evolucao={saida?.evolucao ?? null} cartao={cartao} categorias={todas}
           onSalvarCartao={(c) => { setCartao(c); void gravarAjuste('cartao', c); }} />
+      )}
+      {rota === 'lancamentos-da-fatura' && (
+        <LancamentosDaFatura ciclos={ciclosDaFatura} categorias={todas}
+          mensagem={historicoDaFatura === 'erro' ? 'Não consegui abrir os lançamentos. Volte à Fatura e tente de novo.'
+            : !cartao && onboarding !== null ? 'Configure as datas do cartão na Fatura.' : 'Carregando lançamentos…'}
+          onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
       {rota === 'assinaturas' && <Assinaturas recorrentes={saida?.recorrentes ?? []} />}
       {rota === 'fixos' && (

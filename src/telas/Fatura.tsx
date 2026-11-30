@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
+import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
 import type { Cartao, PrevisaoDeFatura } from '../motor/previsao';
 import { Valor } from './discreto';
@@ -43,6 +44,7 @@ export function Fatura({ previsao, evolucao, cartao, categorias, onSalvarCartao 
   const nome = (id: string) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
   const mes = previsao ? nomeDoMes(previsao.ciclo.vencimento.slice(0, 7)) : '';
   const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
+  const verLancamentos = () => navegar('lancamentos-da-fatura');
 
   return (
     <main className="tela tela-detalhe">
@@ -66,8 +68,12 @@ export function Fatura({ previsao, evolucao, cartao, categorias, onSalvarCartao 
             {previsao.porCategoria.length === 0 ? (
               <section className="cartao" style={{ margin: '12px 0 0' }}><p className="texto-2" style={{ margin: 0 }}>Nada no cartão neste ciclo ainda.</p></section>
             ) : (
-              <section className="cartao" style={{ margin: '12px 0 0' }} aria-label="Por Categoria">
-                <h2 className="titulo">Por Categoria</h2>
+              <section className="cartao cartao-categorias-da-fatura" aria-labelledby="por-categoria">
+                <h2 className="titulo" id="por-categoria">
+                  <button type="button" onClick={verLancamentos} className="abrir-categorias-da-fatura">
+                    Por Categoria <Icone nome="seta" tamanho={18} />
+                  </button>
+                </h2>
                 <ul className="lista-divisao">
                   {previsao.porCategoria.map((c) => (
                     <li key={c.categoriaId}>
@@ -86,6 +92,7 @@ export function Fatura({ previsao, evolucao, cartao, categorias, onSalvarCartao 
                 </ul>
               </section>
             )}
+            <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={verLancamentos}>Ver lançamentos</button>
             {evolucao && <Evolucao evolucao={evolucao} />}
             <p className="rotulo" style={{ margin: '12px 8px 0' }}>
               Soma os gastos do ciclo no cartão, as próximas parcelas, as assinaturas e os Fixos no cartão que ainda vão cair. Os números valem até o último lançamento.

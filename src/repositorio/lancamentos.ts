@@ -11,6 +11,11 @@ export async function apagarLancamento(id: string): Promise<void> {
   await db.delete('lancamentos', id);
 }
 
+export async function listarLancamentos(): Promise<Lancamento[]> {
+  const db = await abrirBanco();
+  return db.getAllFromIndex('lancamentos', 'por-data');
+}
+
 /** Lançamentos a partir de um mês (AAAA-MM), pela data da compra, para o Motor. */
 export async function listarLancamentosDesde(mes: string): Promise<Lancamento[]> {
   const db = await abrirBanco();
