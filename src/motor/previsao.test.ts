@@ -42,6 +42,15 @@ describe('Ciclo da Fatura', () => {
 });
 
 describe('Previsão de fatura', () => {
+  it('soma na mesma Loja os Lançamentos sem Loja antigos e novos', () => {
+    const lancamentos = [
+      gasto(4200, 'delivery', '2026-12-07', 'Sem nome'),
+      gasto(3800, 'delivery', '2026-12-08', ''),
+    ];
+    const { previsao } = rodar(ana, { cartao, lancamentos });
+    expect(previsao!.porCategoria[0]!.lojas).toEqual([{ loja: '', total: 8000 }]);
+  });
+
   it('soma os Lançamentos do ciclo pagos no cartão, sem Pix e sem os de fora do ciclo', () => {
     const lancamentos = [
       gasto(4200, 'delivery', '2026-12-07', 'iFood'),

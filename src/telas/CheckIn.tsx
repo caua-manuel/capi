@@ -4,7 +4,7 @@ import type { PlacarDoMes } from '../motor/fechamento';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import { Valor } from './discreto';
-import { nomeDoMes, rotuloDaData } from './formato';
+import { nomeDaLoja, nomeDoMes, rotuloDaData } from './formato';
 import { navegar } from './rotas';
 
 interface Props {
@@ -65,7 +65,7 @@ export function CheckIn({ checkin, nomeDaCategoria, onEditar, salvoDoMesPassado,
                 <li key={l.id}>
                   <button type="button" className="item-lancamento" onClick={() => onEditar(l)}>
                     <span className="item-texto">
-                      <span className="item-loja">{l.loja}</span>
+                      <span className="item-loja">{nomeDaLoja(l.loja)}</span>
                       <span className="rotulo">{rotuloDaData(l.data)} · toque para escolher a categoria</span>
                     </span>
                     <span className="num item-valor"><Valor centavos={l.valor} /></span>

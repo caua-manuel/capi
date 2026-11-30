@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Categoria, Grupo } from '../dominio/categorias';
 import { FormNovaCategoria } from '../componentes/FormNovaCategoria';
 import { normalizar } from '../leitor/normalizar';
-import type { Lancamento, OrigemDoLancamento } from '../dominio/lancamento';
+import { lojaPreenchida, type Lancamento, type OrigemDoLancamento } from '../dominio/lancamento';
 import { lerLancamento, sugerirCategoria, type LeituraDeLancamento, type RegrasDeEstabelecimento } from '../leitor/leitor';
+import { valorEmCentavos } from '../leitor/url';
 import type { PendenteDoAtalho } from '../dominio/pendente';
 import { Icone } from '../componentes/Icone';
 import { Valor, useModoDiscreto } from './discreto';
-import { centavosParaTexto, hoje, mesDe, rotuloDaData } from './formato';
+import { centavosParaTexto, hoje, mesDe, nomeDaLoja, rotuloDaData } from './formato';
 import { tetoDepoisDoGasto, type Plano } from '../motor/plano';
 import { gerarParcelas } from '../motor/parcelas';
 
@@ -41,8 +42,9 @@ export function NovoGasto({ plano, categorias, regras, editando, preenchimento, 
   const discreto = useModoDiscreto();
   const [focado, setFocado] = useState(false);
   const [texto, setTexto] = useState(
-    editando ? `${editando.loja} ${centavosParaTexto(editando.valor)}` : (preenchimento?.texto ?? ''),
+    editando ? centavosParaTexto(editando.valor) : (preenchimento?.texto ?? ''),
   );
+  const [lojaEditada, setLojaEditada] = useState(() => editando ? lojaPreenchida(editando.loja) : '');
   const [categoriaEscolhida, setCategoriaEscolhida] = useState<string | null>(editando?.categoriaId ?? null);
   const [data, setData] = useState(editando?.data ?? hoje());
   const [salvando, setSalvando] = useState(false);
@@ -51,12 +53,13 @@ export function NovoGasto({ plano, categorias, regras, editando, preenchimento, 
   const origem: OrigemDoLancamento = editando?.origem ?? preenchimento?.origem ?? 'manual';
 
   const leitura = useMemo<LeituraDeLancamento>(() => {
+    if (editando) return { valor: valorEmCentavos(texto), loja: lojaEditada.trim(), categoriaId: editando.categoriaId };
     if (preenchimento?.pendente && texto === preenchimento.texto) {
       const { valor, loja } = preenchimento.pendente;
       return { valor, loja, categoriaId: sugerirCategoria(loja, categorias, regras) };
     }
     return lerLancamento(texto, categorias, regras);
-  }, [texto, categorias, regras, preenchimento]);
+  }, [texto, lojaEditada, editando, categorias, regras, preenchimento]);
   const categoriaId = categoriaEscolhida ?? leitura.categoriaId;
   // Parcelar só vale para gasto novo: editar mexe numa Parcela só.
   const parcelas = !editando && leitura.parcelas ? leitura.parcelas : 1;
@@ -83,9 +86,10 @@ export function NovoGasto({ plano, categorias, regras, editando, preenchimento, 
   async function salvar() {
     if (!pode || leitura.valor === null || categoriaId === null) return;
     const base: Lancamento = {
+      ...editando,
       id: editando?.id ?? crypto.randomUUID(),
       valor: leitura.valor,
-      loja: leitura.loja || 'Sem nome',
+      loja: leitura.loja,
       categoriaId,
       data,
       origem,
@@ -139,18 +143,28 @@ export function NovoGasto({ plano, categorias, regras, editando, preenchimento, 
             </div>
           )}
           <div className="texto-2" style={{ marginTop: 8 }}>
-            {leitura.loja || 'Escreva a loja e o valor'} · {rotuloDaData(data)}
+            {editando ? nomeDaLoja(leitura.loja) : leitura.loja || (leitura.valor ? 'Sem loja' : 'Escreva a loja e o valor')} · {rotuloDaData(data)}
           </div>
         </div>
 
-        <label htmlFor="texto-do-gasto" className="so-leitor">Escreva o gasto, por exemplo ifood 42</label>
+        {editando && (
+          <label className="linha-form rotulo">
+            Loja
+            <span className="campo">
+              <input value={lojaEditada} onChange={(e) => setLojaEditada(e.target.value)} placeholder="Sem loja" />
+            </span>
+          </label>
+        )}
+        <label htmlFor="texto-do-gasto" className={editando ? 'rotulo' : 'so-leitor'}>
+          {editando ? 'Valor em reais' : 'Escreva o gasto, por exemplo ifood 42'}
+        </label>
         <div className="campo">
           <input id="texto-do-gasto" ref={campo} value={texto} onChange={(e) => setTexto(e.target.value)}
             className={discreto && !focado ? 'texto-escondido' : undefined}
             onFocus={() => setFocado(true)} onBlur={() => setFocado(false)}
-            placeholder="ifood 42 ou pix joão 50" autoComplete="off" autoCapitalize="none" enterKeyHint="done"
+            placeholder={editando ? '0,00' : 'ifood 42 ou pix joão 50'} inputMode={editando ? 'decimal' : undefined} autoComplete="off" autoCapitalize="none" enterKeyHint="done"
             onKeyDown={(e) => e.key === 'Enter' && salvar()} />
-          {leitura.valor !== null && <span className="entendi">entendi</span>}
+          {!editando && leitura.valor !== null && <span className="entendi">entendi</span>}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
