@@ -17,6 +17,7 @@ export function Evolucao({ evolucao }: { evolucao: EvolucaoDaFatura }) {
   const maior = Math.max(1, ...evolucao.meses.map((m) => m.total));
   const alta = evolucao.altaSeguida;
   const temAlgo = evolucao.meses.some((m) => m.total > 0);
+  const emAndamento = evolucao.meses.find((m) => m.emAndamento);
 
   return (
     <section className="cartao" style={{ margin: '12px 0 0' }} aria-label="Mês a mês">
@@ -40,7 +41,7 @@ export function Evolucao({ evolucao }: { evolucao: EvolucaoDaFatura }) {
                 <span className="evolucao-total num"><Valor centavos={m.total} semCentavos /></span>
                 <span className={m.emAndamento ? 'evolucao-coluna em-andamento' : 'evolucao-coluna'}>
                   {GRUPOS.map(({ grupo, cor }) => (
-                    <span key={grupo} style={{ height: `${(m.porGrupo[grupo] / maior) * 120}px`, background: cor }} />
+                    <span key={grupo} style={{ height: `${(m.porGrupo[grupo] / maior) * 120}px`, backgroundColor: cor }} />
                   ))}
                 </span>
                 <span className="evolucao-mes">{abreviado(m.mes)}</span>
@@ -49,7 +50,7 @@ export function Evolucao({ evolucao }: { evolucao: EvolucaoDaFatura }) {
           </ol>
           <ul className="evolucao-legenda" aria-hidden="true">
             {GRUPOS.map(({ grupo, cor }) => <li key={grupo}><i style={{ background: cor }} />{NOMES_DOS_GRUPOS[grupo]}</li>)}
-            <li>O mês de hoje, mais claro, ainda está em andamento.</li>
+            {emAndamento && <li>{abreviado(emAndamento.mes)} · em andamento</li>}
           </ul>
           <table className="so-leitor">
             <caption>Gastos no cartão por mês e por Grupo</caption>
