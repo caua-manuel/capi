@@ -469,7 +469,7 @@ a { color: var(--bl); text-decoration: none; }
 .evolucao-total { max-width: 100%; font-size: 11px; font-weight: 600; overflow-wrap: anywhere; text-align: center; color: var(--tx); }
 .evolucao-coluna { width: 70%; max-width: 34px; height: 120px; display: flex; flex-direction: column-reverse; border-radius: 8px; overflow: hidden; background: var(--sf2); }
 .evolucao-coluna > span { display: block; width: 100%; }
-.evolucao-coluna.em-andamento { opacity: .6; }
+.evolucao-coluna.em-andamento > span { background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--sf) 4px 5px); }
 .evolucao-mes { font-size: 12px; font-weight: 500; color: var(--tx2); }
 .evolucao-legenda { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; font-weight: 500; color: var(--tx2); }
 .evolucao-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
