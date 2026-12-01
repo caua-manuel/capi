@@ -93,6 +93,7 @@ export function Fatura({ previsao, evolucao, cartao, categorias, onSalvarCartao 
               </section>
             )}
             <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={verLancamentos}>Ver lançamentos</button>
+            <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={() => navegar('importar-fatura')}>Importar PDF da fatura</button>
             {evolucao && <Evolucao evolucao={evolucao} />}
             <p className="rotulo" style={{ margin: '12px 8px 0' }}>
               Soma os gastos do ciclo no cartão, as próximas parcelas, as assinaturas e os Fixos no cartão que ainda vão cair. Os números valem até o último lançamento.
