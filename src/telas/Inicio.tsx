@@ -4,6 +4,7 @@ import type { Lancamento } from '../dominio/lancamento';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
 import type { Plano } from '../motor/plano';
+import type { GastoAteOSalario } from '../motor/salario';
 import type { PrevisaoDeFatura } from '../motor/previsao';
 import type { Aviso } from '../motor/avisos';
 import type { CompraEmEspera } from '../motor/compra';
@@ -27,6 +28,7 @@ interface Props {
   onMontarPlano: () => void;
   /** Plano do Motor, quando o Onboarding já foi respondido. */
   plano: Plano | null;
+  gastoHoje: GastoAteOSalario | null;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
   onMetas: () => void;
@@ -66,7 +68,7 @@ function atualizadoEm(lancamentos: readonly Lancamento[]): string | null {
 /** Arte do cartão 3D do cartão escuro (design/telas/Home.html). */
 function ArteDoCartao() {
   return (
-    <div className="hero-arte" aria-hidden="true">
+    <span className="hero-arte" aria-hidden="true">
       <svg width="190" height="148" viewBox="0 0 180 140">
         <defs>
           <linearGradient id="cA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F4F7FD" /><stop offset=".45" stopColor="#B9C9EA" /><stop offset="1" stopColor="#5F79B8" /></linearGradient>
@@ -84,7 +86,29 @@ function ArteDoCartao() {
           <rect x="32" y="88" width="56" height="5" rx="2.5" fill="#5F79B8" fillOpacity=".6" />
         </g>
       </svg>
-    </div>
+    </span>
+  );
+}
+
+function CalculoDeHoje({ gasto }: { gasto: GastoAteOSalario }) {
+  const dia = gasto.proximoSalario;
+  return (
+    <details className={gasto.porDia >= 1_000_000 ? 'cartao-destaque hero hero-longo hero-calculo' : 'cartao-destaque hero hero-calculo'}>
+      <summary>
+        <ArteDoCartao />
+        <span className="sub">Quanto posso gastar hoje</span>
+        <span className="num numero-hero"><Valor centavos={gasto.porDia} /></span>
+        <span className="sub">{gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'} até o salário de {dia.slice(8, 10)}/{dia.slice(5, 7)}</span>
+        <span className="hero-chips"><span>Ver cálculo</span></span>
+      </summary>
+      <dl className="conta-do-dia">
+        <div><dt>Renda do mês</dt><dd className="num"><Valor centavos={gasto.renda} /></dd></div>
+        <div><dt>Menos Fixos</dt><dd className="num"><Valor centavos={gasto.fixos} /></dd></div>
+        <div><dt>Menos Aportes das Metas</dt><dd className="num"><Valor centavos={gasto.aportes} /></dd></div>
+        <div><dt>Menos o que já foi gasto</dt><dd className="num"><Valor centavos={gasto.jaGasto} /></dd></div>
+        <div><dt>Disponível para dividir por {gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'}</dt><dd className="num"><Valor centavos={gasto.restante} /></dd></div>
+      </dl>
+    </details>
   );
 }
 
@@ -97,7 +121,7 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, atualizacao, semPlano, onMontarPlano, plano, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, atualizacao, semPlano, onMontarPlano, plano, gastoHoje, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const total = lancamentos.reduce((soma, l) => soma + l.valor, 0);
   const nomeDaCategoria = (id: string) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
@@ -152,7 +176,7 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </button>
       </div>
 
-      {plano ? (
+      {gastoHoje ? <CalculoDeHoje gasto={gastoHoje} /> : plano ? (
         <section className={Math.abs(plano.aindaPodeGastar) >= 1_000_000 ? 'cartao-destaque hero hero-longo' : 'cartao-destaque hero'} aria-label="Quanto ainda pode gastar">
           <ArteDoCartao />
           <div className="sub">Ainda pode gastar</div>
@@ -162,6 +186,7 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
             <span className="num claro"><Valor centavos={plano.porDia} semCentavos />/dia</span>
             <span>{plano.diasRestantes === 1 ? 'último dia' : `${plano.diasRestantes} dias`}</span>
           </div>
+          <button type="button" className="link hero-dia-do-salario" onClick={onMontarPlano}>Informar dia do salário</button>
         </section>
       ) : (
         <section className="cartao-destaque hero">
