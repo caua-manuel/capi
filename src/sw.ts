@@ -1,7 +1,9 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
+import { ExpirationPlugin } from 'workbox-expiration';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { CacheFirst } from 'workbox-strategies';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
 
@@ -9,6 +11,15 @@ clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html')));
+
+// O pdf.js fica fora do precache (instalação leve, ver vite.config.ts). Na primeira Importação
+// ele baixa da rede; daí em diante sai deste cache, também offline. Os nomes têm hash, então
+// uma versão guardada nunca fica velha; o limite só descarta as versões que saíram de uso.
+const ARQUIVO_DO_PDFJS = /\/assets\/pdf(?:\.worker\.min)?-[\w-]+\.m?js$/;
+registerRoute(
+  ({ url }) => url.href.startsWith(self.registration.scope) && ARQUIVO_DO_PDFJS.test(url.pathname),
+  new CacheFirst({ cacheName: 'capi-pdfjs', plugins: [new ExpirationPlugin({ maxEntries: 6 })] }),
+);
 
 self.addEventListener('message', (evento) => {
   if (evento.data?.type === 'SKIP_WAITING') evento.waitUntil(self.skipWaiting());

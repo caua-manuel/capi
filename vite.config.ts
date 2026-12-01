@@ -39,7 +39,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
-        // O pdf.js (~1,8 MB) só é usado ao importar a Fatura: baixa na hora, fora do cache de instalação.
+        // O pdf.js (~1,8 MB) só é usado ao importar a Fatura: fica fora da instalação e o sw.ts o guarda no primeiro uso.
         globIgnores: ['**/assets/pdf-*.js', '**/assets/pdf.worker*'],
       },
     }),
