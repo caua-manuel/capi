@@ -42,7 +42,24 @@ jobs:
         run: npm audit --omit=dev --audit-level=moderate
       - name: Testar
         run: npm run test
+      # O WebKit fica em cache entre execuções (a chave muda junto com a versão do Playwright).
+      # A instalação tem limite de 5 minutos e uma nova tentativa: o apt-get do runner às vezes trava.
+      - name: Ver a versão do Playwright
+        id: playwright
+        run: echo "versao=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Guardar o WebKit entre execuções
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ steps.playwright.outputs.versao }}
       - name: Instalar WebKit para a checagem no iPhone
+        id: webkit
+        continue-on-error: true
+        timeout-minutes: 5
+        run: npx playwright install --with-deps webkit
+      - name: Instalar WebKit de novo (só se a primeira tentativa falhou)
+        if: steps.webkit.outcome == 'failure'
+        timeout-minutes: 5
         run: npx playwright install --with-deps webkit
       - name: Verificar a largura das telas
         run: npm run test:largura
