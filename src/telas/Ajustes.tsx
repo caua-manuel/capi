@@ -65,6 +65,7 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
     { rota: 'dividas', icone: 'recibo', titulo: 'Dívidas', descricao: 'Avalanche x bola de neve e texto para renegociar' },
     { rota: 'assinaturas', icone: 'repetir', titulo: 'Assinaturas', descricao: 'Cobranças que se repetem, com custo anual' },
     { rota: 'diagnostico', icone: 'grafico', titulo: 'Diagnóstico', descricao: 'Sobra, 50-30-20, fôlego e Status' },
+    { rota: 'analise', icone: 'grafico', titulo: 'Análise de gastos', descricao: 'Para onde vai o dinheiro nos últimos 3 meses' },
     { rota: 'parametros', icone: 'percentual', titulo: 'Parâmetros', descricao: resumoDosParametros },
     { rota: 'categorias', icone: 'etiqueta', titulo: 'Categorias', descricao: `${categoriasPadrao} padrão · ${categoriasProprias} ${categoriasProprias === 1 ? 'sua' : 'suas'}` },
   ];

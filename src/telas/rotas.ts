@@ -1,6 +1,6 @@
 // Rotas simples pelo caminho do endereço, relativas à base do app (/capi/ no GitHub Pages).
 
-const ROTAS = ['lancar', 'ajustes', 'atalho', 'categorias', 'lojas-aprendidas', 'onboarding', 'diagnostico', 'fixos', 'metas', 'dividas', 'assinaturas', 'fatura', 'importar-fatura', 'lancamentos-da-fatura', 'posso-comprar', 'parametros', 'calendario', 'fechamento', 'checkin', 'dia-do-pagamento', 'lembretes', 'backup', 'ese', 'instalar'] as const;
+const ROTAS = ['lancar', 'ajustes', 'atalho', 'categorias', 'lojas-aprendidas', 'onboarding', 'diagnostico', 'analise', 'fixos', 'metas', 'dividas', 'assinaturas', 'fatura', 'importar-fatura', 'lancamentos-da-fatura', 'posso-comprar', 'parametros', 'calendario', 'fechamento', 'checkin', 'dia-do-pagamento', 'lembretes', 'backup', 'ese', 'instalar'] as const;
 
 export type Rota = 'inicio' | typeof ROTAS[number];
 

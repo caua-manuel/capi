@@ -497,3 +497,6 @@ a { color: var(--bl); text-decoration: none; }
 .evolucao-mes { font-size: 12px; font-weight: 500; color: var(--tx2); }
 .evolucao-legenda { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; font-weight: 500; color: var(--tx2); }
 .evolucao-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+
+/* Análise de gastos: valor no meio do texto não quebra entre o R$ e o número */
+.tela-analise .num { white-space: nowrap; }
