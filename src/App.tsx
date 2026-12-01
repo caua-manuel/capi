@@ -32,9 +32,10 @@ import { aplicarCenario } from './motor/simulador';
 import type { AjustesDoPlano } from './motor/plano';
 import { Dividas } from './telas/Dividas';
 import type { Fatura } from './dominio/fatura';
-import { listarFaturas } from './repositorio/faturas';
+import { listarFaturas, salvarFatura } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
 import { Fatura as TelaFatura } from './telas/Fatura';
+import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
 import { ciclosDosLancamentos, type Cartao } from './motor/previsao';
 import type { AvisoMostrado } from './motor/avisos';
@@ -568,6 +569,10 @@ export function App() {
       {rota === 'fatura' && (
         <TelaFatura previsao={saida?.previsao ?? null} evolucao={saida?.evolucao ?? null} cartao={cartao} categorias={todas}
           onSalvarCartao={(c) => { setCartao(c); void gravarAjuste('cartao', c); }} />
+      )}
+      {rota === 'importar-fatura' && (
+        <ImportarFatura idsImportados={faturas.map((f) => f.id)}
+          onImportar={async (fatura) => { await salvarFatura(fatura); setFaturas(await listarFaturas()); }} />
       )}
       {rota === 'lancamentos-da-fatura' && (
         <LancamentosDaFatura ciclos={ciclosDaFatura} categorias={todas}
