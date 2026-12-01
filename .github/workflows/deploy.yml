@@ -52,15 +52,23 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-webkit-${{ runner.os }}-${{ steps.playwright.outputs.versao }}
+      # O apt espera até 2 minutos pela trava do dpkg (o runner às vezes ainda está usando o apt) em vez de falhar na hora.
+      - name: Fazer o apt esperar a trava do dpkg
+        run: echo 'DPkg::Lock::Timeout "120";' | sudo tee /etc/apt/apt.conf.d/99-esperar-trava
       - name: Instalar WebKit para a checagem no iPhone
         id: webkit
         continue-on-error: true
         timeout-minutes: 5
         run: npx playwright install --with-deps webkit
+      # O limite de tempo encerra o passo, mas não o apt-get que roda como root: ele ficaria segurando
+      # a trava do dpkg. Antes da nova tentativa, derruba o apt preso e repara o dpkg.
       - name: Instalar WebKit de novo (só se a primeira tentativa falhou)
         if: steps.webkit.outcome == 'failure'
         timeout-minutes: 5
-        run: npx playwright install --with-deps webkit
+        run: |
+          sudo killall -9 apt-get apt dpkg 2>/dev/null || true
+          sudo dpkg --configure -a || true
+          npx playwright install --with-deps webkit
       - name: Verificar a largura das telas
         run: npm run test:largura
       - name: Construir
