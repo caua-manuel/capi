@@ -36,6 +36,17 @@ describe('Análise de gastos', () => {
     expect(a.mediaMensal).toBe(20000);
   });
 
+  it('estorno (crédito) desconta da Categoria, mas não conta como compra nem como Loja', () => {
+    const a = analisarGastos(base({
+      lancamentos: [gasto('2026-11-03', 'compras', 20000, 'LOJA DE SAPATOS'), gasto('2026-11-10', 'compras', -5000, 'ESTORNO LOJA DE SAPATOS'), gasto('2026-11-04', 'mercado', 15000, 'MERCADO')],
+    }));
+
+    expect(a.total).toBe(30000);
+    expect(a.porCategoria[0]).toMatchObject({ categoriaId: 'compras', total: 15000 });
+    expect(a.pequenos.quantidade).toBe(0);
+    expect(a.lojas.map((l) => l.total)).toEqual([20000, 15000]);
+  });
+
   it('mostra as Categorias e os Grupos em ordem do que mais pesa, com a porcentagem', () => {
     const a = analisarGastos(base({
       lancamentos: [gasto('2026-11-03', 'mercado', 30000), gasto('2026-11-04', 'delivery', 60000), gasto('2026-11-05', 'delivery', 10000)],

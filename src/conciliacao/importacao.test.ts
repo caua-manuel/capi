@@ -85,14 +85,60 @@ describe('Importação com Conciliação', () => {
     expect(c.pronto && c.lancamentos).toEqual([]);
   });
 
-  it('pagamento e estorno não viram Lançamento; IOF entra em Outros', () => {
+  it('pagamento não vira Lançamento; IOF entra em Outros', () => {
     const r = prepararImportacao(base({
-      fatura: fatura([linha('l1', '2026-10-12', 'ESTORNO LOJA', 3000, { tipo: 'estorno' }), linha('l2', '2026-10-13', 'IOF COMPRA INTERNACIONAL', 175, { tipo: 'iof' })]),
+      fatura: fatura([linha('l1', '2026-10-12', 'PAGAMENTO DE FATURA', 80000, { tipo: 'pagamento' }), linha('l2', '2026-10-13', 'IOF COMPRA INTERNACIONAL', 175, { tipo: 'iof' })]),
     }));
     const c = confirmarImportacao(r, { categorias: {}, duvidosas: {} });
 
     expect(r.ignoradas).toBe(1);
     expect(c.pronto && c.lancamentos.map((l) => [l.loja, l.categoriaId])).toEqual([['IOF', 'outros']]);
+  });
+
+  describe('Estorno', () => {
+    const roupa = lancamento('c1', '2026-09-20', 'LOJA DE ROUPAS', 15000, { origem: 'importacao', categoriaId: 'compras', idDaLinha: 'antiga' });
+
+    it('vira crédito na Categoria da compra original, quando acha o par', () => {
+      const r = prepararImportacao(base({
+        fatura: fatura([linha('e1', '2026-10-15', 'ESTORNO LOJA DE ROUPAS', 5000, { tipo: 'estorno' })]),
+        lancamentos: [roupa],
+      }));
+
+      expect(r.itens[0]).toMatchObject({ tipo: 'estorno', original: { loja: 'LOJA DE ROUPAS', data: '2026-09-20' } });
+      const c = confirmarImportacao(r, { categorias: {}, duvidosas: {} });
+      expect(c.pronto && c.lancamentos).toEqual([expect.objectContaining({ valor: -5000, categoriaId: 'compras', origem: 'importacao', idDaLinha: 'e1' })]);
+    });
+
+    it('acha o par numa compra da mesma Fatura e usa a Categoria escolhida para ela', () => {
+      const r = prepararImportacao(base({
+        fatura: fatura([linha('c1', '2026-10-02', 'LOJA DE SAPATOS', 20000), linha('e1', '2026-10-10', 'LOJA DE SAPATOS', 20000, { tipo: 'estorno' })]),
+      }));
+      const c = confirmarImportacao(r, { categorias: { c1: 'compras' }, duvidosas: {} });
+
+      expect(c.pronto && c.lancamentos.map((l) => [l.valor, l.categoriaId])).toEqual([[20000, 'compras'], [-20000, 'compras']]);
+    });
+
+    it('não junta com compra de valor menor, de outra Loja ou de mais de 90 dias antes', () => {
+      const r = prepararImportacao(base({
+        fatura: fatura([linha('e1', '2026-10-15', 'ESTORNO LOJA DE ROUPAS', 5000, { tipo: 'estorno' })]),
+        lancamentos: [
+          lancamento('m1', '2026-10-01', 'LOJA DE ROUPAS', 4000),
+          lancamento('m2', '2026-10-01', 'LOJA DE MOVEIS', 9000),
+          lancamento('m3', '2026-07-01', 'LOJA DE ROUPAS', 9000),
+        ],
+      }));
+
+      expect(r.itens[0]?.tipo).toBe('estorno-sem-par');
+    });
+
+    it('sem par, pede a Categoria no Revisar e não confirma sem ela', () => {
+      const r = prepararImportacao(base({ fatura: fatura([linha('e1', '2026-10-15', 'CREDITO LOJA X', 5000, { tipo: 'estorno' })]) }));
+
+      expect(confirmarImportacao(r, { categorias: {}, duvidosas: {} })).toEqual({ pronto: false, faltam: ['e1'] });
+      const c = confirmarImportacao(r, { categorias: { e1: 'casa' }, duvidosas: {} });
+      expect(c.pronto && c.lancamentos).toEqual([expect.objectContaining({ valor: -5000, categoriaId: 'casa' })]);
+      expect(c.pronto && c.regras).toEqual([]);
+    });
   });
 
   it('a Parcela da linha vai junto para o Lançamento novo, e a Categoria fica na linha da Fatura', () => {
