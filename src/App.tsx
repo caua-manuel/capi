@@ -34,6 +34,8 @@ import { Dividas } from './telas/Dividas';
 import type { Fatura } from './dominio/fatura';
 import { listarFaturas, salvarFatura } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
+import { Analise } from './telas/Analise';
+import { analisarGastos } from './motor/analise';
 import { Fatura as TelaFatura } from './telas/Fatura';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
@@ -358,6 +360,10 @@ export function App() {
     () => ((rota === 'fechamento' || rota === 'checkin') && entradaDoMotor ? fecharMes(entradaDoMotor, mesFechado) : null),
     [rota, entradaDoMotor, mesFechado],
   );
+  const analise = useMemo(
+    () => (rota === 'analise' ? analisarGastos({ hoje: dataDeHoje, lancamentos: recentes, categorias: todas, recorrentes: saida?.recorrentes ?? [] }) : null),
+    [rota, dataDeHoje, recentes, todas, saida],
+  );
   const checkin = useMemo(() => (rota === 'checkin' && entradaDoMotor ? fazerCheckin(entradaDoMotor) : null), [rota, entradaDoMotor]);
   const [pagamentosSeparados, setPagamentosSeparados] = useState<string[]>([]);
   useEffect(() => { void lerAjuste<string[]>('pagamentos-separados').then((l) => setPagamentosSeparados(l ?? [])); }, []);
@@ -581,6 +587,7 @@ export function App() {
           onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
       {rota === 'assinaturas' && <Assinaturas recorrentes={saida?.recorrentes ?? []} />}
+      {rota === 'analise' && analise && <Analise analise={analise} categorias={todas} />}
       {rota === 'fixos' && (
         <Fixos fixos={fixos} mes={mes} categorias={visiveis}
           onSalvar={(f) => { setFixos((atuais) => [...atuais.filter((x) => x.id !== f.id), f]); void salvarFixo(f); }} />
