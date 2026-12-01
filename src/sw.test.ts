@@ -1,12 +1,16 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { registerRoute } from 'workbox-routing';
 
 vi.mock('workbox-core', () => ({ clientsClaim: vi.fn() }));
 vi.mock('workbox-precaching', () => ({
   precacheAndRoute: vi.fn(), cleanupOutdatedCaches: vi.fn(), createHandlerBoundToURL: vi.fn(),
 }));
 vi.mock('workbox-routing', () => ({ NavigationRoute: class {}, registerRoute: vi.fn() }));
+vi.mock('workbox-strategies', () => ({ CacheFirst: class { constructor(public opcoes: unknown) {} } }));
+vi.mock('workbox-expiration', () => ({ ExpirationPlugin: class { constructor(public opcoes: unknown) {} } }));
 
 const escopo = 'https://caua-manuel.github.io/capi/';
+let rotas: unknown[] = [];
 const ouvintes = new Map<string, (evento: object) => void>();
 const showNotification = vi.fn();
 const matchAll = vi.fn();
@@ -20,6 +24,7 @@ beforeAll(async () => {
     addEventListener: (tipo: string, ouvinte: (evento: object) => void) => ouvintes.set(tipo, ouvinte),
   });
   await import('./sw');
+  rotas = vi.mocked(registerRoute).mock.calls.map(([rota]) => rota);
 });
 beforeEach(() => vi.clearAllMocks());
 afterAll(() => vi.unstubAllGlobals());
@@ -80,4 +85,16 @@ it('abre o escopo do Capi se a janela existente for de outro app', async () => {
   matchAll.mockResolvedValue([{ url: escopo.replace('/capi/', '/capi-outro/'), focus: vi.fn() }]);
   await disparar('notificationclick', { notification: { close: vi.fn() } });
   expect(openWindow).toHaveBeenCalledExactlyOnceWith(escopo);
+});
+
+it('guarda o pdf.js e o worker dele no cache depois do primeiro download', () => {
+  const rotaDoPdf = rotas.find((r): r is (c: { url: URL }) => boolean => typeof r === 'function');
+  expect(rotaDoPdf).toBeDefined();
+  const passa = (caminho: string) => rotaDoPdf!({ url: new URL(caminho, escopo) });
+  expect(passa('assets/pdf-rELvHkft.js')).toBe(true);
+  expect(passa('assets/pdf.worker.min-B5Yc7dP4.mjs')).toBe(true);
+  expect(passa('assets/pdf.worker.min-B7U8ptvh.js')).toBe(true);
+  expect(passa('assets/index-Ab12Cd34.js')).toBe(false);
+  expect(passa('fatura.pdf')).toBe(false);
+  expect(passa('https://outro.site/assets/pdf-rELvHkft.js')).toBe(false);
 });
