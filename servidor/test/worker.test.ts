@@ -12,7 +12,21 @@ let simulador: Miniflare;
 
 beforeAll(async () => {
   const { outputFiles } = await build({
-    entryPoints: ['src/worker.ts'], bundle: true, write: false, format: 'esm', external: ['cloudflare:workers'],
+    stdin: { loader: 'ts', resolveDir: process.cwd(), contents: `
+      export { default } from './src/worker';
+      import { CoordenacaoDoAtalho as Coordenacao } from './src/worker';
+      export class CoordenacaoDoAtalho extends Coordenacao {
+        async agendaDoTeste() {
+          return (await this.ctx.storage.get('estado'))?.agenda;
+        }
+        async expirarAgendaDoTeste() {
+          const estado = await this.ctx.storage.get('estado');
+          estado.agenda.expira = Date.now() - 1;
+          await this.ctx.storage.put('estado', estado);
+          await this.alarm();
+        }
+      }
+    ` }, bundle: true, write: false, format: 'esm', external: ['cloudflare:workers'],
   });
   simulador = new Miniflare(convertV4MiniflareOptions({
     name: 'ponte', modules: true, script: outputFiles[0].text, compatibilityDate: '2026-11-25',
@@ -56,6 +70,21 @@ async function inscrever(): Promise<string> {
   const codigo = novoCodigo();
   expect((await postar('/inscrever', { codigo, subscription: INSCRICAO_DE_TESTE })).status).toBe(204);
   return codigo;
+}
+
+function agendar(codigo: string, avisos: unknown) {
+  return simulador.dispatchFetch(`${URL_DA_PONTE}/avisos/agendar`, {
+    method: 'POST', headers: { Origin: ORIGEM, Authorization: `Bearer ${codigo}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(avisos),
+  });
+}
+
+async function agendaNoSimulador(codigo: string) {
+  const namespace = await simulador.getDurableObjectNamespace('COORDENACAO', 'ponte');
+  return namespace.get(namespace.idFromName(hashDoTeste(codigo))) as unknown as {
+    agendaDoTeste(): Promise<{ itens: { texto: string; horario: number }[]; expira: number } | undefined>;
+    expirarAgendaDoTeste(): Promise<void>;
+  };
 }
 
 it('guarda só o endereço e as chaves da inscrição sob o hash do Código do aparelho', async () => {
@@ -276,6 +305,50 @@ it('revoga o Código do aparelho e apaga inscrição e Pendentes sem afetar outr
   expect(await (await simulador.getKVNamespace('INSCRICOES')).get(hashDoTeste(codigo))).toBeNull();
   expect((await (await simulador.getKVNamespace('PENDENTES')).list({ prefix: `${hashDoTeste(codigo)}:` })).keys).toEqual([]);
   expect((await pendentes(outro)).status).toBe(200);
+});
+
+it('agenda só texto e horário, entrega Web Push na hora e apaga o Aviso', async () => {
+  const codigo = await inscrever();
+  const objeto = await agendaNoSimulador(codigo);
+  const textos: string[] = [];
+  enviarPush.mockImplementation(async (pedido) => {
+    textos.push(JSON.parse(decifrarPeloNavegadorDeTeste(Buffer.from(await pedido.arrayBuffer()))).texto);
+    return new RespostaDoSimulador(null, { status: 201 });
+  });
+  const aviso = { horario: Date.now() + 1600, texto: 'Fatura fecha em 3 dias: R$ 42,50' };
+  expect((await agendar(codigo, [{ ...aviso, valor: 4250 }, aviso])).status).toBe(204);
+  expect((await objeto.agendaDoTeste())?.itens).toEqual([aviso]);
+  expect(textos).toEqual([]);
+  await vi.waitFor(() => expect(textos).toEqual([aviso.texto]), { timeout: 6000 });
+  await vi.waitFor(async () => expect(await objeto.agendaDoTeste()).toBeUndefined());
+}, 10_000);
+
+it('expira após sete dias e permite cancelar uma agenda', async () => {
+  const codigo = await inscrever();
+  const objeto = await agendaNoSimulador(codigo);
+  const seteDias = 7 * 86400_000;
+  const agora = Date.now();
+  const aviso = { horario: agora + 60_000, texto: 'Resumo' };
+  expect((await agendar(codigo, [{ ...aviso, horario: agora + seteDias + 60_000 }])).status).toBe(400);
+  expect((await agendar(codigo, [aviso])).status).toBe(204);
+  expect((await objeto.agendaDoTeste())?.expira).toBeGreaterThanOrEqual(agora + seteDias);
+  expect((await objeto.agendaDoTeste())?.expira).toBeLessThanOrEqual(Date.now() + seteDias);
+  await objeto.expirarAgendaDoTeste();
+  expect(await objeto.agendaDoTeste()).toBeUndefined();
+  expect((await agendar(codigo, [aviso])).status).toBe(204);
+  expect((await agendar(codigo, [])).status).toBe(204);
+  expect(await objeto.agendaDoTeste()).toBeUndefined();
+});
+
+it('apaga Avisos ao revogar e recusa novos agendamentos para o código revogado', async () => {
+  const codigo = await inscrever();
+  const objeto = await agendaNoSimulador(codigo);
+  const aviso = { horario: Date.now() + 60_000, texto: 'Mercado em 80% do Teto.' };
+  expect((await agendar(codigo, [aviso])).status).toBe(204);
+  expect((await desligar(codigo)).status).toBe(204);
+  expect(await objeto.agendaDoTeste()).toBeUndefined();
+  expect((await agendar(codigo, [aviso])).status).toBe(401);
+  expect((await agendar(novoCodigo(), [aviso])).status).toBe(401);
 });
 
 it('limita a 60 chamadas por Código do aparelho por hora e ainda permite apagar os dados', async () => {
