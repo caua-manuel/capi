@@ -80,7 +80,19 @@ function folhaDaUrl(): Folha {
 }
 
 export function App() {
-  const mes = mesDe(hoje());
+  const [dataDeHoje, setDataDeHoje] = useState(hoje);
+  const mes = mesDe(dataDeHoje);
+  useEffect(() => {
+    const conferirData = () => setDataDeHoje(hoje());
+    const intervalo = window.setInterval(conferirData, 60_000);
+    window.addEventListener('focus', conferirData);
+    document.addEventListener('visibilitychange', conferirData);
+    return () => {
+      window.clearInterval(intervalo);
+      window.removeEventListener('focus', conferirData);
+      document.removeEventListener('visibilitychange', conferirData);
+    };
+  }, []);
   const [atualizacao, setAtualizacao] = useState<AtualizacaoDoCapi | null>(null);
   const podeRecarregar = useRef(false);
   useEffect(() => acompanharAtualizacao(setAtualizacao, () => podeRecarregar.current), []);
@@ -289,10 +301,10 @@ export function App() {
   const entradaDoMotor = useMemo<EntradaDoMotor | null>(() => {
     if (!onboarding) return null;
     return {
-      hoje: hoje(), onboarding, fixos,
+      hoje: dataDeHoje, onboarding, fixos,
       categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartao, avisosMostrados, ultimaAbertura, ajustesDoPlano,
     };
-  }, [onboarding, fixos, todas, recentes, metas, faturas, cartao, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartao, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
 
   const calendario = useMemo(() => {
@@ -571,7 +583,7 @@ export function App() {
           atualizacao={folhaAberta ? null : atualizacao}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
+          gastoHoje={saida?.gastoHoje ?? null} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}

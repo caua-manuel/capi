@@ -16,6 +16,7 @@ import type { Fatura } from '../dominio/fatura';
 import { preverFatura, type Cartao, type PrevisaoDeFatura } from './previsao';
 import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
+import { gastoAteOSalario, type GastoAteOSalario } from './salario';
 
 import { evolucaoDaFatura, type EvolucaoDaFatura } from './evolucao';
 import { sugerirInvestimento, type SugestaoDeInvestimento } from './investir';
@@ -61,6 +62,7 @@ export interface SaidaDoMotor {
   diagnostico: Diagnostico;
   mesDoPlano: MesDoPlano;
   plano: Plano;
+  gastoHoje: GastoAteOSalario | null;
   metas: PlanoDasMetas;
   /** Nulo quando não há Dívidas. */
   dividas: AnaliseDasDividas | null;
@@ -92,6 +94,7 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     guardaPorMes: e.onboarding.guardaPorMes,
   });
   const metas = metasCom(0);
+  const gastoHoje = gastoAteOSalario(e.hoje, e.onboarding.diaDoSalario, diagnostico.renda, mesDoPlano.totalDosFixos, metas.aporteTotal, e.lancamentos);
   const dividas = analisarDividas(e.onboarding.dividas, diagnostico.sobra, diagnostico.renda, e.onboarding.pagaAlemDasParcelas);
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);
   const previsao = e.cartao ? preverFatura({
@@ -110,5 +113,5 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     ? sugerirInvestimento(e.onboarding.perfilDeInvestidor, reservaCompleta)
     : null;
   const evolucao = evolucaoDaFatura({ hoje: e.hoje, lancamentos: e.lancamentos, categorias: e.categorias });
-  return { diagnostico, mesDoPlano, plano, metas, dividas, recorrentes, previsao, avisos, dicas, investimento, evolucao };
+  return { diagnostico, mesDoPlano, plano, gastoHoje, metas, dividas, recorrentes, previsao, avisos, dicas, investimento, evolucao };
 }

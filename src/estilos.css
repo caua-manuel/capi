@@ -362,6 +362,14 @@ a { color: var(--bl); text-decoration: none; }
 .hero-chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600; }
 .hero-chips span { padding: 7px 12px; border-radius: 14px; background: rgba(255, 255, 255, .14); }
 .hero-chips .claro { background: #FFFFFF; color: #0D1730; }
+.hero-calculo summary { list-style: none; cursor: pointer; }
+.hero-calculo summary::-webkit-details-marker { display: none; }
+.hero-calculo summary > span { display: block; }
+.hero-calculo summary > .hero-chips { display: flex; }
+.hero-dia-do-salario { width: auto; margin-top: 4px; color: var(--herodestaque); }
+.conta-do-dia { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--herotx2); }
+.conta-do-dia > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.conta-do-dia dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .atalho { display: flex; flex-direction: column; align-items: center; gap: 8px; border: none; background: none; padding: 0; color: var(--tx); font-size: 12px; font-weight: 500; text-align: center; line-height: 1.25; }
 .atalho:disabled { opacity: .5; cursor: default; }
