@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import { navegar, type Rota } from './rotas';
 import type { Aparencia } from './aparencia';
+import type { PreferenciasDeAvisosPush } from '../motor/avisosPush';
 
 interface Props {
   discreto: boolean;
@@ -12,6 +13,9 @@ interface Props {
   onAlternarDiscreto: () => void;
   salvarConhecidas: boolean;
   onMudarSalvarConhecidas: (ligado: boolean) => void;
+  avisosPush: PreferenciasDeAvisosPush | null;
+  onMudarAvisoPush: (tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) => void;
+  erroDosAvisos: boolean;
   quantidadeDeFixos: number;
   categoriasPadrao: number;
   categoriasProprias: number;
@@ -53,7 +57,8 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup }: Props) {
+export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas,
+  avisosPush, onMudarAvisoPush, erroDosAvisos, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup }: Props) {
   const itensDoPlano: Item[] = [
     { rota: 'onboarding', icone: 'lapis', titulo: 'Suas respostas', descricao: 'Renda, moradia, fixos, dívidas e objetivos' },
     { rota: 'fixos', icone: 'calendario', titulo: 'Fixos', descricao: quantidadeDeFixos === 0 ? 'Nenhum cadastrado ainda' : quantidadeDeFixos === 1 ? '1 item, entra sozinho todo mês' : `${quantidadeDeFixos} itens, entram sozinhos todo mês` },
@@ -102,6 +107,21 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
           <Linha icone="casa" titulo="Instalar na Tela de Início" descricao="Os dados ficam no app instalado, não no navegador" fim={seta} onClick={() => navegar('instalar')} />
         )}
         <Linha icone="sino" titulo="Lembretes" descricao="Check-in, dia do pagamento e fechamento" fim={seta} onClick={() => navegar('lembretes')} />
+      </Grupo>
+
+      <Grupo titulo="Avisos por notificação">
+        <Linha icone="sino" titulo="Permissão de notificações" descricao="Configurar a ponte no Capi instalado" fim={seta} onClick={() => navegar('atalho')} />
+        {([
+          ['teto', 'Teto de Categoria', 'Quando chegar a 80% ou a 100%'],
+          ['fatura', 'Fechamento da Fatura', 'Três dias antes de fechar'],
+          ['resumo', 'Resumo da semana', 'Domingo às 20h'],
+        ] as const).map(([id, titulo, descricao]) => (
+          <Linha key={id} icone="sino" titulo={titulo} descricao={descricao} fim={
+            <input type="checkbox" role="switch" className="interruptor" aria-label={titulo}
+              disabled={!avisosPush} checked={avisosPush?.[id] ?? false} onChange={(e) => onMudarAvisoPush(id, e.target.checked)} />
+          } />
+        ))}
+        {erroDosAvisos && <p role="status" className="rotulo">Vou tentar atualizar a agenda quando você abrir o Capi de novo.</p>}
       </Grupo>
 
       <Grupo titulo="Plano">

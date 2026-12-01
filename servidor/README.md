@@ -10,6 +10,7 @@ O Atalhos envia um pagamento com `POST /pagamento` e `Authorization: Bearer <có
 - Um Durable Object por hash serializa leituras e exclusões. Seu estado temporário contém as referências da fila e um contador por hora. Depois de desligar e apagar os dados, fica apenas uma marca de revogação vinculada ao identificador derivado do hash. Isso impede que o código anterior volte a funcionar. O limite é de 60 chamadas por hora e 200 Pendentes por código. Desligar continua disponível quando o código atinge o limite.
 - A borda limita cada rota a aproximadamente 120 chamadas por minuto por região, usando apenas o nome da rota como chave.
 - Cabeçalho, código, IP, user-agent e dados de pagamento ficam fora dos logs. O valor e a Loja aparecem na notificação recebida no iPhone.
+- `POST /avisos/agendar` recebe a agenda calculada no aparelho, com `Authorization: Bearer <código>`. O corpo é uma lista de `{ texto, horario }`, com horário em milissegundos Unix. Uma lista vazia cancela a agenda. O Durable Object envia o texto pela inscrição existente, remove os Avisos entregues e expira a agenda em sete dias. Desligar a ponte também apaga a agenda. A observabilidade do Worker segue desativada.
 
 ## Publicação no plano grátis
 

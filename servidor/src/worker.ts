@@ -1,26 +1,16 @@
-import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
+import { enviarPush } from './envio-push';
+import { lerAgenda } from './agenda';
 import type { Acao, Ambiente } from './coordenacao';
-import { centavosParaTexto, codigoValido, hashDoCodigo, lerCorpo, lerInscricao, lerPagamento, objeto, ORIGEM_DO_APP, type Inscricao } from './entrada';
+import { centavosParaTexto, codigoValido, hashDoCodigo, lerCorpo, lerInscricao, lerPagamento, objeto, ORIGEM_DO_APP } from './entrada';
 
 export { CoordenacaoDoAtalho } from './coordenacao';
 
 const ROTAS = new Map([
   ['/inscrever', 'POST'], ['/teste', 'POST'], ['/pagamento', 'POST'], ['/pendentes', 'GET'], ['/desligar', 'POST'],
   ['/pendentes/entrega', 'GET'], ['/pendentes/confirmar', 'POST'],
+  ['/avisos/agendar', 'POST'],
 ]);
 const CODIGO_INVALIDO = 'Código inválido. Gere um novo no Capi';
-
-async function enviarPush(env: Ambiente, inscricao: Inscricao, data: string | { id: string; texto: string }): Promise<number> {
-  const { publicKey, privateKey } = JSON.parse(env.VAPID) as VapidKeys;
-  const envio = await buildPushPayload(
-    { data, options: { ttl: 300 } }, { ...inscricao, expirationTime: null },
-    { subject: ORIGEM_DO_APP, publicKey, privateKey },
-  );
-  const resposta = await fetch(inscricao.endpoint, { ...envio, redirect: 'manual', signal: AbortSignal.timeout(8_000) });
-  await resposta.body?.cancel();
-  if (resposta.status === 404 || resposta.status === 410) return 410;
-  return resposta.ok ? 204 : 502;
-}
 
 export default {
   async fetch(request: Request, env: Ambiente, ctx: ExecutionContext): Promise<Response> {
@@ -92,6 +82,10 @@ export default {
           if (!Array.isArray(ids) || ids.length === 0 || ids.length > 200 || !ids.every((id) =>
             typeof id === 'string' && /^[0-9a-f-]{36}$/.test(id))) return responder(400);
           acao = { tipo: 'confirmar', ids };
+        } else if (pathname === '/avisos/agendar') {
+          const avisos = lerAgenda(await lerCorpo(request, 40_960));
+          if (!avisos) return responder(400);
+          acao = { tipo: 'agendar-avisos', avisos };
         } else if (pathname === '/desligar') {
           acao = { tipo: 'desligar' };
         } else {

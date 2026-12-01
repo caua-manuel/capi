@@ -5,6 +5,8 @@ import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategori
 import { Categorias } from './telas/Categorias';
 import { CHAVE_MODO_DISCRETO, ProvedorDiscreto } from './telas/discreto';
 import { gravarAjuste, lerAjuste } from './repositorio/ajustes';
+import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
+import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import type { Lancamento } from './dominio/lancamento';
 import type { RegrasDeEstabelecimento } from './leitor/leitor';
 import { lerUrlDeEntrada } from './leitor/url';
@@ -123,7 +125,8 @@ export function App() {
     void lerAjuste<boolean>(CHAVE_MODO_DISCRETO).then((salvo) => setDiscreto(salvo ?? false));
   }, []);
 
-  const [precisaDeInstalacao] = useState(() => precisaInstalar(lerAmbiente()));
+  const [ambiente] = useState(lerAmbiente);
+  const precisaDeInstalacao = precisaInstalar(ambiente);
   // Nulo enquanto lê a escolha salva de continuar no navegador.
   const [instalacaoDispensada, setInstalacaoDispensada] = useState<boolean | null>(precisaDeInstalacao ? null : true);
   useEffect(() => {
@@ -167,6 +170,13 @@ export function App() {
   const [faturas, setFaturas] = useState<Fatura[]>([]);
   const [cartao, setCartao] = useState<Cartao | undefined>();
   const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
+  const [preferenciasPush, setPreferenciasPush] = useState<PreferenciasDeAvisosPush | null>(null);
+  function mudarPreferenciasPush(tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) {
+    const anteriores = preferenciasPush ?? AVISOS_PUSH_DESLIGADOS;
+    const novas = { ...anteriores, [tipo]: ligado };
+    setPreferenciasPush(novas);
+    void gravarAjuste(CHAVE_AVISOS_PUSH, novas).catch(() => setPreferenciasPush((atuais) => atuais === novas ? anteriores : atuais));
+  }
   useEffect(() => { void lerParametros().then(setParametros); }, []);
   function salvarParametros(novos: ParametrosSalvos) {
     setParametros(novos);
@@ -188,13 +198,15 @@ export function App() {
   }, []);
 
   const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico] = await Promise.all([
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerAjuste<Cartao>('cartao'),
       lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
+      lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
     ]);
     setLancamentos(lista);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
+    setPreferenciasPush(push ?? AVISOS_PUSH_DESLIGADOS);
     setProprias(p);
     setEscondidas(e);
     setOnboarding(o);
@@ -306,6 +318,11 @@ export function App() {
     };
   }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartao, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
+  const erroDosAvisos = useAvisosPush({
+    ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
+    preferencias: preferenciasPush, discreto, tetos: saida?.plano.tetos, previsao: saida?.previsao ?? null,
+    lancamentos: recentes, categorias: todas,
+  });
 
   const calendario = useMemo(() => {
     if (!onboarding || !saida) return null;
@@ -488,6 +505,7 @@ export function App() {
               setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
             });
           }}
+          avisosPush={preferenciasPush} onMudarAvisoPush={mudarPreferenciasPush} erroDosAvisos={erroDosAvisos}
           categoriasPadrao={todas.length - proprias.length} categoriasProprias={proprias.length}
           resumoDosParametros={resumoDosParametros(parametros.valores)}
           resumoDoBackup={ultimoBackup ? `Último há ${Math.max(0, Math.round((Date.parse(hoje()) - Date.parse(ultimoBackup)) / 86400000))} dias` : 'Você ainda não exportou'} />

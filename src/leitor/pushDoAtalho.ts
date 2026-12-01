@@ -100,6 +100,15 @@ export async function desligarAtalho(codigo: string): Promise<void> {
   if (resposta.status !== 204) throw new Error('Falha ao desligar o Atalho');
 }
 
+export async function enviarAgendaDeAvisos(codigo: string, agenda: readonly { texto: string; horario: number }[]): Promise<void> {
+  const resposta = await pedir('avisos/agendar', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${codigo}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(agenda),
+  });
+  if (resposta.status !== 204) throw new Error('Falha ao agendar Avisos');
+}
+
 export function interpretarPendentes(dados: unknown): PendenteDoAtalho[] {
   if (!Array.isArray(dados)) return [];
   const fila: PendenteDoAtalho[] = [];
