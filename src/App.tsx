@@ -471,7 +471,10 @@ export function App() {
       {rota === 'ajustes' && (
         <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} quantidadeDeFixos={fixos.length}
           salvarConhecidas={salvarConhecidas} onMudarSalvarConhecidas={(ligado) => {
-            void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).then(() => setSalvarConhecidas(ligado));
+            setSalvarConhecidas(ligado);
+            void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).catch(() => {
+              setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
+            });
           }}
           categoriasPadrao={todas.length - proprias.length} categoriasProprias={proprias.length}
           resumoDosParametros={resumoDosParametros(parametros.valores)}
