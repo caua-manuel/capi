@@ -10,8 +10,8 @@ import type { RegrasDeEstabelecimento } from './leitor/leitor';
 import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
-import { descartarPendenteDoAtalho, listarPendentesDoAtalho, salvarPendenteComoLancamento } from './repositorio/pendentes';
-import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamento } from './repositorio/lancamentos';
+import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
+import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
@@ -55,8 +55,9 @@ import { registrarBackupFeito } from './repositorio/backup';
 import { gravarOnboarding, lerOnboarding } from './repositorio/onboarding';
 import { Diagnostico } from './telas/Diagnostico';
 import { Onboarding } from './telas/Onboarding';
-import { gravarRegra, lerRegras } from './repositorio/regras';
+import { apagarRegra, gravarRegra, lerRegras } from './repositorio/regras';
 import { Ajustes } from './telas/Ajustes';
+import { LojasAprendidas } from './telas/LojasAprendidas';
 import { Instalar } from './telas/Instalar';
 import { lerAmbiente, precisaInstalar } from './telas/instalacao';
 import { aparenciaSalva, aplicarAparencia, CHAVE_APARENCIA, guardarAparencia, ouvirTemaDoAparelho, type Aparencia } from './telas/aparencia';
@@ -86,14 +87,9 @@ export function App() {
   const [rota, setRota] = useState<Rota>(() => (rotaAtual() === 'lancar' ? 'inicio' : rotaAtual()));
   const [lancamentos, setLancamentos] = useState<Lancamento[]>([]);
   const [regras, setRegras] = useState<RegrasDeEstabelecimento>({});
+  const [salvarConhecidas, setSalvarConhecidas] = useState(true);
   const [folha, setFolha] = useState<Folha>(folhaDaUrl);
   const [pendentesDoAtalho, setPendentesDoAtalho] = useState<PendenteDoAtalho[]>([]);
-  const leituraDaFila = useRef(0);
-  const relerPendentes = useCallback(async () => {
-    const leitura = ++leituraDaFila.current;
-    const fila = await listarPendentesDoAtalho();
-    if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
-  }, []);
   const pendenteAberto = folha ? undefined : pendentesDoAtalho[0];
   const folhaAberta: Folha = folha ?? (pendenteAberto ? {
     tipo: 'novo', preenchimento: {
@@ -151,12 +147,93 @@ export function App() {
     return () => window.removeEventListener('popstate', aoNavegar);
   }, []);
 
+  // Nulo enquanto carrega; indefinido quando ainda não respondeu.
+  const [onboarding, setOnboarding] = useState<RespostasDoOnboarding | undefined | null>(null);
+  const [recentes, setRecentes] = useState<Lancamento[]>([]);
+  const [fixos, setFixos] = useState<Fixo[]>([]);
+  const [metas, setMetas] = useState<Meta[]>([]);
+  const [faturas, setFaturas] = useState<Fatura[]>([]);
+  const [cartao, setCartao] = useState<Cartao | undefined>();
+  const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
+  useEffect(() => { void lerParametros().then(setParametros); }, []);
+  function salvarParametros(novos: ParametrosSalvos) {
+    setParametros(novos);
+    void gravarParametros(novos);
+  }
+  const [ajustesDoPlano, setAjustesDoPlano] = useState<AjustesDoPlano>({ cortes: {} });
+  useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
+  const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
+  // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
+  const [ultimaAbertura, setUltimaAbertura] = useState<string | undefined>();
+
+  useEffect(() => {
+    void (async () => {
+      const anterior = await lerAjuste<string>('ultima-abertura');
+      setUltimaAbertura(anterior && anterior < hoje() ? anterior : undefined);
+      await gravarAjuste('ultima-abertura', hoje());
+      setAvisosMostrados((await lerAjuste<AvisoMostrado[]>('avisos-mostrados')) ?? []);
+    })();
+  }, []);
+
+  const recarregar = useCallback(async () => {
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico] = await Promise.all([
+      listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerAjuste<Cartao>('cartao'),
+      lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
+    ]);
+    setLancamentos(lista);
+    setRegras(r);
+    setSalvarConhecidas(automatico !== false);
+    setProprias(p);
+    setEscondidas(e);
+    setOnboarding(o);
+    setRecentes(rec);
+    setMetas(mt);
+    setFaturas(ft);
+    setCartao(ct);
+    // Quem respondeu o Onboarding antes dos Fixos existirem ganha os Fixos dele cadastrados.
+    if (o && fx.length === 0) {
+      const criados = sincronizarFixosDoOnboarding([], o, mesDe(o.respondidoEm));
+      await salvarFixos(criados);
+      setFixos(criados);
+    } else {
+      setFixos(fx);
+    }
+    // Primeira vez no app: começa pelo Onboarding.
+    if (!o && lista.length === 0 && rotaAtual() === 'inicio') navegar('onboarding', true);
+  }, [mes]);
+
+
+  const [salvamentos, setSalvamentos] = useState<{ itens: SalvamentoAutomatico[]; chave: number } | null>(null);
+  const expirarSalvamentos = useCallback(() => setSalvamentos(null), []);
+  const leituraDaFila = useRef(0);
+  const relerPendentes = useCallback(async (salvarAutomaticamente = false) => {
+    const leitura = ++leituraDaFila.current;
+    const salvos = salvarAutomaticamente ? await salvarLojasConhecidas(hoje()).catch(() => []) : [];
+    const fila = await listarPendentesDoAtalho();
+    if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
+    if (salvos.length) {
+      setSalvamentos((anterior) => ({ itens: [...(anterior?.itens ?? []), ...salvos], chave: (anterior?.chave ?? 0) + 1 }));
+      await recarregar();
+    }
+  }, [recarregar]);
+
+  async function desfazerSalvamentos() {
+    if (!salvamentos) return;
+    await desfazerSalvamentosAutomaticos(salvamentos.itens);
+    setSalvamentos((atual) => {
+      if (!atual || atual === salvamentos) return null;
+      const itens = atual.itens.filter((item) => !salvamentos.itens.includes(item));
+      return itens.length ? { ...atual, itens } : null;
+    });
+    await Promise.all([relerPendentes(), recarregar()]);
+  }
+
   useEffect(() => {
     const { standaloneDoIOS, modoDeExibicaoStandalone } = lerAmbiente();
     if (!standaloneDoIOS && !modoDeExibicaoStandalone) return;
 
     let ultimaBusca: Promise<void> | undefined;
-    const reler = () => { void relerPendentes().catch(() => {}); };
+    const reler = () => { void relerPendentes(true).catch(() => {}); };
     let ativo = true;
     const buscar = () => {
       if (document.visibilityState === 'hidden') return;
@@ -188,59 +265,6 @@ export function App() {
       navigator.serviceWorker?.removeEventListener('message', aoTocarNaNotificacao);
     };
   }, [relerPendentes]);
-
-  // Nulo enquanto carrega; indefinido quando ainda não respondeu.
-  const [onboarding, setOnboarding] = useState<RespostasDoOnboarding | undefined | null>(null);
-  const [recentes, setRecentes] = useState<Lancamento[]>([]);
-  const [fixos, setFixos] = useState<Fixo[]>([]);
-  const [metas, setMetas] = useState<Meta[]>([]);
-  const [faturas, setFaturas] = useState<Fatura[]>([]);
-  const [cartao, setCartao] = useState<Cartao | undefined>();
-  const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
-  useEffect(() => { void lerParametros().then(setParametros); }, []);
-  function salvarParametros(novos: ParametrosSalvos) {
-    setParametros(novos);
-    void gravarParametros(novos);
-  }
-  const [ajustesDoPlano, setAjustesDoPlano] = useState<AjustesDoPlano>({ cortes: {} });
-  useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
-  const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
-  // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
-  const [ultimaAbertura, setUltimaAbertura] = useState<string | undefined>();
-
-  useEffect(() => {
-    void (async () => {
-      const anterior = await lerAjuste<string>('ultima-abertura');
-      setUltimaAbertura(anterior && anterior < hoje() ? anterior : undefined);
-      await gravarAjuste('ultima-abertura', hoje());
-      setAvisosMostrados((await lerAjuste<AvisoMostrado[]>('avisos-mostrados')) ?? []);
-    })();
-  }, []);
-
-  const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct] = await Promise.all([
-      listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerAjuste<Cartao>('cartao'),
-    ]);
-    setLancamentos(lista);
-    setRegras(r);
-    setProprias(p);
-    setEscondidas(e);
-    setOnboarding(o);
-    setRecentes(rec);
-    setMetas(mt);
-    setFaturas(ft);
-    setCartao(ct);
-    // Quem respondeu o Onboarding antes dos Fixos existirem ganha os Fixos dele cadastrados.
-    if (o && fx.length === 0) {
-      const criados = sincronizarFixosDoOnboarding([], o, mesDe(o.respondidoEm));
-      await salvarFixos(criados);
-      setFixos(criados);
-    } else {
-      setFixos(fx);
-    }
-    // Primeira vez no app: começa pelo Onboarding.
-    if (!o && lista.length === 0 && rotaAtual() === 'inicio') navegar('onboarding', true);
-  }, [mes]);
 
   const [historicoDaFatura, setHistoricoDaFatura] = useState<Lancamento[] | 'erro' | null>(null);
   useEffect(() => {
@@ -401,10 +425,7 @@ export function App() {
       await salvarPendenteComoLancamento(pendenteAberto.id, lancamento, demais);
       await relerPendentes();
     } else {
-      await salvarLancamento(lancamento);
-      for (const parcela of demais) await salvarLancamento(parcela);
-      // A Categoria escolhida para a Loja vira Regra de estabelecimento.
-      await gravarRegra(lancamento.loja, lancamento.categoriaId);
+      await salvarLancamentoERegra(lancamento, demais);
     }
     setFolha(null);
     await recarregar();
@@ -449,10 +470,20 @@ export function App() {
     <ProvedorDiscreto ligado={discreto !== false}>
       {rota === 'ajustes' && (
         <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} quantidadeDeFixos={fixos.length}
+          salvarConhecidas={salvarConhecidas} onMudarSalvarConhecidas={(ligado) => {
+            setSalvarConhecidas(ligado);
+            void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).catch(() => {
+              setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
+            });
+          }}
           categoriasPadrao={todas.length - proprias.length} categoriasProprias={proprias.length}
           resumoDosParametros={resumoDosParametros(parametros.valores)}
           resumoDoBackup={ultimoBackup ? `Último há ${Math.max(0, Math.round((Date.parse(hoje()) - Date.parse(ultimoBackup)) / 86400000))} dias` : 'Você ainda não exportou'} />
       )}
+      {rota === 'lojas-aprendidas' && <LojasAprendidas regras={regras} categorias={todas} onMudar={async (loja, categoriaId) => {
+        await (categoriaId ? gravarRegra(loja, categoriaId) : apagarRegra(loja));
+        setRegras(await lerRegras());
+      }} />}
       {rota === 'fechamento' && placar && (
         <Fechamento placar={placar} temDados={recentes.some((l) => mesDe(l.data) === mesFechado)}
           nomeDaCategoria={(id) => todas.find((c) => c.id === id)?.nome ?? 'Outros'}
@@ -545,9 +576,14 @@ export function App() {
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
       {ehAba(rota) && <BarraDeBaixo ativa={rota} onLancar={() => setFolha({ tipo: 'novo' })} />}
-      {apagados && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
+      {salvamentos && !folhaAberta && <AvisoDeDesfazer chave={salvamentos.chave}
+        mensagem={salvamentos.itens.length === 1
+          ? `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
+          : `${salvamentos.itens.length} lançamentos salvos`}
+        onDesfazer={() => void desfazerSalvamentos()} onExpirar={expirarSalvamentos} />}
+      {apagados && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
       {folhaAberta && (
-        <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} regras={regras}
+        <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria}
           editando={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento : undefined}
           preenchimento={folhaAberta.tipo === 'novo' ? folhaAberta.preenchimento : undefined}

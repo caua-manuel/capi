@@ -7,3 +7,8 @@ export function normalizar(texto: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/** Descarta o identificador numérico que alguns cartões acrescentam à Loja. */
+export function chaveDaLoja(loja: string): string {
+  return normalizar(loja).replace(/(?:\s+\d+|\s*\*+\s*\d+)+$/, '').trim();
+}

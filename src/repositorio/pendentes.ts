@@ -1,12 +1,20 @@
 import type { Lancamento } from '../dominio/lancamento';
 import type { PendenteDoAtalho } from '../dominio/pendente';
-import { normalizar } from '../leitor/normalizar';
+import { CATEGORIAS_PADRAO } from '../dominio/categorias';
+import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
+
+export const CHAVE_SALVAR_LOJAS_CONHECIDAS = 'salvar-lojas-conhecidas';
+
+export interface SalvamentoAutomatico {
+  pendente: PendenteDoAtalho & { ordem: number };
+  lancamento: Lancamento;
+}
 
 export async function listarPendentesDoAtalho(): Promise<PendenteDoAtalho[]> {
   const db = await abrirBanco();
   const fila = await db.getAllFromIndex('pendentes', 'por-ordem');
-  return fila.map(({ id, loja, valor }) => ({ id, loja, valor }));
+  return fila.map(({ ordem: _ordem, ...pendente }) => pendente);
 }
 
 export async function gravarPendentesDoAtalho(pendentes: readonly PendenteDoAtalho[]): Promise<void> {
@@ -51,9 +59,53 @@ export async function salvarPendenteComoLancamento(id: string, lancamento: Lanca
     if (await pendentes.getKey(id) === undefined) return;
     const lancamentos = tx.objectStore('lancamentos');
     for (const parcela of [lancamento, ...demais]) await lancamentos.add(parcela);
-    const loja = normalizar(lancamento.loja);
+    const loja = chaveDaLoja(lancamento.loja);
     if (loja) await tx.objectStore('regras').put(lancamento.categoriaId, loja);
     await tx.objectStore('pendentesResolvidos').put(resolvido(id));
     await pendentes.delete(id);
+  })()]);
+}
+
+export async function salvarLojasConhecidas(data: string): Promise<SalvamentoAutomatico[]> {
+  const db = await abrirBanco();
+  const tx = db.transaction(['ajustes', 'categorias', 'regras', 'pendentes', 'pendentesResolvidos', 'lancamentos'], 'readwrite');
+  const pendentes = tx.objectStore('pendentes');
+  const resolvidos = tx.objectStore('pendentesResolvidos');
+  const lancamentos = tx.objectStore('lancamentos');
+  const regras = tx.objectStore('regras');
+  const salvos: SalvamentoAutomatico[] = [];
+  await Promise.all([tx.done, (async () => {
+    if (await tx.objectStore('ajustes').get(CHAVE_SALVAR_LOJAS_CONHECIDAS) === false) return;
+    const categorias = new Set([...CATEGORIAS_PADRAO.map((c) => c.id), ...await tx.objectStore('categorias').getAllKeys()]);
+    for (const pendente of await pendentes.index('por-ordem').getAll()) {
+      const loja = chaveDaLoja(pendente.loja);
+      if (pendente.revisar || !loja) continue;
+      const categoriaId = await regras.get(loja);
+      if (!categoriaId || !categorias.has(categoriaId)) continue;
+      const lancamento: Lancamento = {
+        id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId,
+        data, origem: 'applepay', criadoEm: new Date().toISOString(),
+      };
+      await lancamentos.add(lancamento);
+      await resolvidos.put(resolvido(pendente.id));
+      await pendentes.delete(pendente.id);
+      salvos.push({ pendente, lancamento });
+    }
+  })()]);
+  return salvos;
+}
+
+export async function desfazerSalvamentosAutomaticos(salvos: readonly SalvamentoAutomatico[]): Promise<void> {
+  const db = await abrirBanco();
+  const tx = db.transaction(['pendentes', 'lancamentos'], 'readwrite');
+  const pendentes = tx.objectStore('pendentes');
+  const lancamentos = tx.objectStore('lancamentos');
+  await Promise.all([tx.done, (async () => {
+    for (const { pendente, lancamento } of salvos) {
+      const gravado = await lancamentos.get(lancamento.id);
+      if (JSON.stringify(gravado) !== JSON.stringify(lancamento)) continue;
+      await lancamentos.delete(lancamento.id);
+      await pendentes.put({ ...pendente, revisar: true });
+    }
   })()]);
 }

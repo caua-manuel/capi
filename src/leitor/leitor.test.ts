@@ -49,6 +49,13 @@ describe('Leitor de lançamento', () => {
     expect(ler('ifood 42', { ifood: 'mercado' }).categoriaId).toBe('mercado');
   });
 
+  it('reconhece a Loja com sufixo do cartão sem usar o sufixo como valor', () => {
+    const regras = { 'padaria sao jose': 'mercado' };
+    expect(ler('PADARIA SÃO JOSÉ *1234 42,50', regras)).toMatchObject({ valor: 4250, categoriaId: 'mercado' });
+    expect(ler('42,50 Padaria São José 1234', regras)).toMatchObject({ valor: 4250, categoriaId: 'mercado' });
+    expect(ler('Padaria São José *1234', regras).valor).toBeNull();
+  });
+
   it('devolve valor nulo quando não há número', () => {
     expect(ler('ifood')).toEqual({ valor: null, loja: 'Ifood', categoriaId: 'delivery' });
   });
