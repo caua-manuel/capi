@@ -8,7 +8,9 @@ import { gravarAjuste, lerAjuste } from './repositorio/ajustes';
 import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
 import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import type { Lancamento } from './dominio/lancamento';
-import type { RegrasDeEstabelecimento } from './leitor/leitor';
+import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor';
+import { periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
+import { gravarImportacao, listarLancamentosEntre } from './repositorio/importacao';
 import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
@@ -32,7 +34,7 @@ import { aplicarCenario } from './motor/simulador';
 import type { AjustesDoPlano } from './motor/plano';
 import { Dividas } from './telas/Dividas';
 import type { Fatura } from './dominio/fatura';
-import { listarFaturas, salvarFatura } from './repositorio/faturas';
+import { listarFaturas } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
 import { Fatura as TelaFatura } from './telas/Fatura';
 import { ImportarFatura } from './telas/ImportarFatura';
@@ -571,8 +573,20 @@ export function App() {
           onSalvarCartao={(c) => { setCartao(c); void gravarAjuste('cartao', c); }} />
       )}
       {rota === 'importar-fatura' && (
-        <ImportarFatura idsImportados={faturas.map((f) => f.id)}
-          onImportar={async (fatura) => { await salvarFatura(fatura); setFaturas(await listarFaturas()); }} />
+        <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis}
+          prepararRevisao={async (fatura) => {
+            // Folga de 3 dias para cada lado: a Conciliação aceita até 3 dias de diferença.
+            const { de, ate } = periodoDaFatura(fatura.fechamento);
+            const [lancamentosDoCiclo, regrasAtuais] = await Promise.all([listarLancamentosEntre(somarDias(de, -3), somarDias(ate, 3)), lerRegras()]);
+            return prepararImportacao({
+              fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(),
+              sugerirCategoria: (loja) => sugerirCategoria(loja, visiveis, regrasAtuais),
+            });
+          }}
+          onConfirmar={async ({ fatura, lancamentos: aGravar, regras: novasRegras }) => {
+            await gravarImportacao(fatura, aGravar, novasRegras);
+            await recarregar();
+          }} />
       )}
       {rota === 'lancamentos-da-fatura' && (
         <LancamentosDaFatura ciclos={ciclosDaFatura} categorias={todas}
