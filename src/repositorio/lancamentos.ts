@@ -1,9 +1,21 @@
 import type { Lancamento } from '../dominio/lancamento';
+import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
 
 export async function salvarLancamento(lancamento: Lancamento): Promise<void> {
   const db = await abrirBanco();
   await db.put('lancamentos', lancamento);
+}
+
+export async function salvarLancamentoERegra(lancamento: Lancamento, demais: readonly Lancamento[]): Promise<void> {
+  const db = await abrirBanco();
+  const tx = db.transaction(['lancamentos', 'regras'], 'readwrite');
+  const loja = chaveDaLoja(lancamento.loja);
+  await Promise.all([
+    ...[lancamento, ...demais].map((parcela) => tx.objectStore('lancamentos').put(parcela)),
+    loja ? tx.objectStore('regras').put(lancamento.categoriaId, loja) : undefined,
+    tx.done,
+  ]);
 }
 
 export async function apagarLancamento(id: string): Promise<void> {

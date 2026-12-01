@@ -1,5 +1,6 @@
 import { abrirBanco } from './banco';
 import { gravarAjuste } from './ajustes';
+import { chaveDaLoja } from '../leitor/normalizar';
 
 /** Erro com mensagem pronta para a Tela mostrar. */
 export class ErroDeBackup extends Error {}
@@ -116,7 +117,10 @@ export async function restaurarArquivoDeBackup(texto: string, senha?: string): P
   const tx = db.transaction([...STORES_CHAVE_VALOR, ...STORES_COM_ID], 'readwrite');
   await Promise.all([...STORES_CHAVE_VALOR, ...STORES_COM_ID].map((nome) => tx.objectStore(nome).clear()));
   for (const [chave, valor] of conteudo.ajustes) await tx.objectStore('ajustes').put(valor, chave);
-  for (const [chave, valor] of conteudo.regras ?? []) await tx.objectStore('regras').put(valor, chave);
+  for (const [loja, valor] of conteudo.regras ?? []) {
+    const chave = chaveDaLoja(loja);
+    if (chave) await tx.objectStore('regras').put(valor, chave);
+  }
   for (const nome of STORES_COM_ID) {
     for (const item of (conteudo[nome] ?? []) as never[]) await tx.objectStore(nome).put(item);
   }

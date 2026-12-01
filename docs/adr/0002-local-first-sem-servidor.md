@@ -7,6 +7,7 @@ O Atalho do Apple Pay tem uma ponte opcional em Cloudflare Workers e KV no plano
 A ponte recebe o valor e a Loja de cada pagamento como um Pendente. O Capi confirma a entrega após gravar o Pendente no IndexedDB. A confirmação retira o Pendente da fila da ponte e apaga seu registro. O KV expira Pendentes sem confirmação em até 48 horas. Um Durable Object SQLite por hash coordena entregas, revogação e limite de chamadas. Ele guarda referências de expiração e contadores temporários. Após desligar, só fica na ponte a marca de revogação que impede a reutilização do código antigo. No aparelho, o Pendente fica disponível offline até virar Lançamento ou ser descartado. Um identificador temporário impede que a mesma entrega reabra um Pendente resolvido. O Plano, os saldos, as Metas, as Categorias e o histórico permanecem no aparelho.
 
 ## Consequências
+- No aparelho, uma Loja com Regra de estabelecimento pode virar Lançamento automaticamente ao abrir o Capi. A opção vem ligada e pode ser desligada em Ajustes. Desfazer devolve o Pendente para revisão.
 - Os Avisos aparecem quando o app é aberto. Os Lembretes de horário usam as automações locais do Atalhos do iOS. O Web Push fica restrito à ponte do Atalho do Apple Pay (ver ADR 0003).
 - Open Finance (Pluggy e similares) exige uma chave secreta guardada num servidor, então fica fora do MVP.
 - O motor financeiro é um módulo puro, separado da tela, e pode ser testado sem navegador.

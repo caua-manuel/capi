@@ -10,6 +10,8 @@ interface Props {
   aparencia: Aparencia;
   onMudarAparencia: (a: Aparencia) => void;
   onAlternarDiscreto: () => void;
+  salvarConhecidas: boolean;
+  onMudarSalvarConhecidas: (ligado: boolean) => void;
   quantidadeDeFixos: number;
   categoriasPadrao: number;
   categoriasProprias: number;
@@ -51,7 +53,7 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, onAlternarDiscreto, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup }: Props) {
+export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup }: Props) {
   const itensDoPlano: Item[] = [
     { rota: 'onboarding', icone: 'lapis', titulo: 'Suas respostas', descricao: 'Renda, moradia, fixos, dívidas e objetivos' },
     { rota: 'fixos', icone: 'calendario', titulo: 'Fixos', descricao: quantidadeDeFixos === 0 ? 'Nenhum cadastrado ainda' : quantidadeDeFixos === 1 ? '1 item, entra sozinho todo mês' : `${quantidadeDeFixos} itens, entram sozinhos todo mês` },
@@ -92,6 +94,10 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
 
       <Grupo titulo="Atalhos do iPhone">
         <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="Receba uma notificação para categorizar ao pagar" fim={seta} onClick={() => navegar('atalho')} />
+        <Linha icone="check" titulo="Salvar automático lojas conhecidas" descricao="Usa a Categoria que você escolheu para a Loja"
+          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar automático lojas conhecidas"
+            checked={salvarConhecidas} onChange={(e) => onMudarSalvarConhecidas(e.target.checked)} />} />
+        <Linha icone="etiqueta" titulo="Lojas aprendidas" descricao="Corrija ou apague a Categoria lembrada" fim={seta} onClick={() => navegar('lojas-aprendidas')} />
         {podeInstalar && (
           <Linha icone="casa" titulo="Instalar na Tela de Início" descricao="Os dados ficam no app instalado, não no navegador" fim={seta} onClick={() => navegar('instalar')} />
         )}

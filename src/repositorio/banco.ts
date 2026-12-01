@@ -5,6 +5,7 @@ import type { Meta } from '../dominio/meta';
 import type { Fatura } from '../dominio/fatura';
 import type { Lancamento } from '../dominio/lancamento';
 import type { PendenteDoAtalho } from '../dominio/pendente';
+import { chaveDaLoja } from '../leitor/normalizar';
 
 // O Repositório é a única parte do app que lê e grava dados (IndexedDB, ADR 0002).
 
@@ -54,7 +55,7 @@ export interface EsquemaCapi extends DBSchema {
 }
 
 export const NOME_DO_BANCO = 'capi';
-export const VERSAO_DO_BANCO = 7;
+export const VERSAO_DO_BANCO = 8;
 
 let bancoAberto: Promise<IDBPDatabase<EsquemaCapi>> | null = null;
 
@@ -88,6 +89,17 @@ export function abrirBanco(): Promise<IDBPDatabase<EsquemaCapi>> {
         pendentes.createIndex('por-ordem', 'ordem');
         const resolvidos = db.createObjectStore('pendentesResolvidos', { keyPath: 'id' });
         resolvidos.createIndex('por-expiracao', 'expirarEm');
+      }
+      if (versaoAntiga < 8) {
+        const regras = tx.objectStore('regras');
+        void (async () => {
+          for await (const regra of regras) {
+            const chave = chaveDaLoja(regra.key);
+            if (chave === regra.key) continue;
+            if (chave && await regras.getKey(chave) === undefined) await regras.put(regra.value, chave);
+            await regra.delete();
+          }
+        })().catch(() => tx.abort());
       }
     },
   }).catch((erro: unknown) => {

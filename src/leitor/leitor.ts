@@ -1,6 +1,6 @@
 import type { Centavos } from '../motor/dinheiro';
 import type { Categoria } from '../dominio/categorias';
-import { normalizar } from './normalizar';
+import { chaveDaLoja, normalizar } from './normalizar';
 
 export interface LeituraDeLancamento {
   /** Valor total da compra. */
@@ -13,6 +13,12 @@ export interface LeituraDeLancamento {
 
 /** Regras de estabelecimento: Loja normalizada → id da Categoria. */
 export type RegrasDeEstabelecimento = Record<string, string>;
+
+export function categoriaAprendida(loja: string, categorias: readonly Categoria[], regras: RegrasDeEstabelecimento): string | null {
+  const chave = chaveDaLoja(loja);
+  const id = chave && Object.hasOwn(regras, chave) ? regras[chave] : undefined;
+  return id && categorias.some((c) => c.id === id) ? id : null;
+}
 
 const NUMERO = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?=\s|$)/i;
 
@@ -35,8 +41,8 @@ function casaPalavra(textoNormalizado: string, palavra: string): boolean {
 export function sugerirCategoria(loja: string, categorias: readonly Categoria[], regras: RegrasDeEstabelecimento): string | null {
   const chave = normalizar(loja);
   if (!chave) return null;
-  const regra = regras[chave];
-  if (regra && categorias.some((c) => c.id === regra)) return regra;
+  const regra = categoriaAprendida(loja, categorias, regras);
+  if (regra) return regra;
   // A palavra-chave mais longa vence ("barbearia" não é "bar").
   let melhor: { id: string; tamanho: number } | null = null;
   for (const categoria of categorias) {
@@ -61,18 +67,19 @@ export function lerLancamento(texto: string, categorias: readonly Categoria[], r
   const quantidade = quando?.[1] ? Number(quando[1]) : 0;
   const limpo = quando && quantidade >= 1 && quantidade <= MAXIMO_DE_PARCELAS ? (completo.slice(0, quando.index) + ' ' + completo.slice(quando.index + quando[0].length)).replace(/\s+/g, ' ').trim() : completo;
   const parcelado = quantidade >= 2 && quantidade <= MAXIMO_DE_PARCELAS;
-  const achado = NUMERO.exec(limpo);
+  const textoComValor = limpo.replace(/\*+\s*\d+(?=\s|$)/g, '');
+  const achado = NUMERO.exec(textoComValor);
   const bruto = achado?.[1] ? paraCentavos(achado[1]) : null;
   // "3x de 160": o número é o de cada Parcela; o valor devolvido é sempre o total.
   const valor = bruto !== null && parcelado && quando?.[2] ? bruto * quantidade : bruto;
-  let resto = achado ? (limpo.slice(0, achado.index) + ' ' + limpo.slice(achado.index + achado[0].length)).replace(/\s+/g, ' ').trim() : limpo;
+  let resto = achado ? (textoComValor.slice(0, achado.index) + ' ' + textoComValor.slice(achado.index + achado[0].length)).replace(/\s+/g, ' ').trim() : textoComValor;
 
   const ehPix = /^pix(\s|$)/i.test(resto);
   if (ehPix) resto = resto.slice(3).trim();
   const loja = capitalizar(resto);
 
   if (ehPix && categorias.some((c) => c.id === 'pix-pessoas')) {
-    const regra = regras[normalizar(loja)];
+    const regra = categoriaAprendida(loja, categorias, regras);
     return { valor, loja, categoriaId: regra ?? 'pix-pessoas', ...(parcelado ? { parcelas: quantidade } : {}) };
   }
   return { valor, loja, categoriaId: sugerirCategoria(loja, categorias, regras), ...(parcelado ? { parcelas: quantidade } : {}) };
