@@ -100,10 +100,12 @@ function porLoja(lancamentos: readonly Lancamento[]): (TotalDaLoja & { categoria
 export function analisarGastos(e: EntradaDaAnalise): AnaliseDeGastos {
   const atual = mesDaData(e.hoje);
   const meses = Array.from({ length: MESES_ANALISADOS }, (_, i) => somarMeses(atual, i - MESES_ANALISADOS));
-  const doPeriodo = e.lancamentos.filter((l) => meses.includes(mesDaData(l.data)) && l.valor > 0);
+  // Estornos (crédito, valor negativo) descontam dos totais; pequenos, Lojas e fim de semana contam só compras.
+  const doPeriodo = e.lancamentos.filter((l) => meses.includes(mesDaData(l.data)));
+  const compras = doPeriodo.filter((l) => l.valor > 0);
   const doMes = (mes: string, lista: readonly Lancamento[] = doPeriodo) => lista.filter((l) => mesDaData(l.data) === mes);
 
-  const mesesComGasto = meses.filter((m) => doMes(m).length > 0).length;
+  const mesesComGasto = meses.filter((m) => doMes(m, compras).length > 0).length;
   const divisor = Math.max(1, mesesComGasto);
   const total = somar(doPeriodo);
   const pct = (valor: Centavos) => (total > 0 ? Math.round((valor * 100) / total) : 0);
@@ -135,7 +137,7 @@ export function analisarGastos(e: EntradaDaAnalise): AnaliseDeGastos {
     .sort((a, b) => b.diferenca - a.diferenca);
 
   // Pequenos que somam
-  const pequenosLista = doPeriodo.filter((l) => l.valor < LIMITE_DO_PEQUENO);
+  const pequenosLista = compras.filter((l) => l.valor < LIMITE_DO_PEQUENO);
   const totalPequenos = somar(pequenosLista);
   const pequenos = {
     limite: LIMITE_DO_PEQUENO,
@@ -145,7 +147,7 @@ export function analisarGastos(e: EntradaDaAnalise): AnaliseDeGastos {
     lojas: porLoja(pequenosLista).filter((l) => l.quantidade >= REPETICOES_DO_PEQUENO).slice(0, LOJAS_DOS_PEQUENOS).map(({ loja, quantidade, total }) => ({ loja, quantidade, total })),
   };
 
-  const lojasComCategorias = porLoja(doPeriodo).slice(0, LOJAS_NO_RANKING);
+  const lojasComCategorias = porLoja(compras).slice(0, LOJAS_NO_RANKING);
   const lojas = lojasComCategorias.map(({ loja, quantidade, total }) => ({ loja, quantidade, total, percentual: pct(total) }));
 
   const porAno = e.recorrentes.reduce((s, r) => s + r.custoAnual, 0);
@@ -158,7 +160,7 @@ export function analisarGastos(e: EntradaDaAnalise): AnaliseDeGastos {
 
   // Sábado e domingo, pela data da compra
   const ehFimDeSemana = (data: string) => [0, 6].includes(new Date(`${data}T12:00:00Z`).getUTCDay());
-  const totalFimDeSemana = somar(doPeriodo.filter((l) => ehFimDeSemana(l.data)));
+  const totalFimDeSemana = somar(compras.filter((l) => ehFimDeSemana(l.data)));
   const fimDeSemana = { total: totalFimDeSemana, percentual: pct(totalFimDeSemana) };
 
   const achados: Achado[] = [];

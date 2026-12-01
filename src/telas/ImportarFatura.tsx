@@ -121,6 +121,9 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
   const novos = doTipo('novo');
   const jaLancados = doTipo('ja-lancado');
   const jaImportados = doTipo('ja-importado');
+  const estornos = doTipo('estorno');
+  const estornosSemPar = doTipo('estorno-sem-par');
+  const nomeDaCategoria = (id: string | undefined) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
   const faltam = confirmacao && !confirmacao.pronto ? confirmacao.faltam.length : 0;
   const aGravar = confirmacao?.pronto ? confirmacao.lancamentos.length : 0;
 
@@ -198,7 +201,8 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
                   <ul className="lista-compra" style={{ margin: 0 }} aria-label="Resumo da Conciliação">
                     <li><span>Novos</span><span className="num">{novos.length}</span></li>
                     <li><span>Já lançados</span><span className="num">{jaLancados.length}</span></li>
-                    {duvidosas.length > 0 && <li><span>Pedem sua escolha</span><span className="num">{duvidosas.length}</span></li>}
+                    {estornos.length > 0 && <li><span>Estornos</span><span className="num">{estornos.length}</span></li>}
+                    {duvidosas.length + estornosSemPar.length > 0 && <li><span>Pedem sua escolha</span><span className="num">{duvidosas.length + estornosSemPar.length}</span></li>}
                     {jaImportados.length > 0 && <li><span>Já importados antes</span><span className="num">{jaImportados.length}</span></li>}
                   </ul>
                 )}
@@ -217,11 +221,25 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
               </section>
             )}
 
-            {duvidosas.length > 0 && (
+            {duvidosas.length + estornosSemPar.length > 0 && (
               <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-duvidosas">
                 <h2 className="titulo" id="titulo-duvidosas">Pedem sua escolha</h2>
-                <p className="rotulo" style={{ margin: '2px 0 0' }}>Mesmo valor e data de algo que você já lançou, mas com outro nome.</p>
+                <p className="rotulo" style={{ margin: '2px 0 0' }}>
+                  {duvidosas.length > 0 && 'Mesmo valor e data de algo que você já lançou, mas com outro nome. '}
+                  {estornosSemPar.length > 0 && 'Estornos sem a compra original: diga de qual Categoria o dinheiro volta.'}
+                </p>
                 <ul>
+                  {estornosSemPar.map((s) => (
+                    <Linha key={s.linha.id} linha={s.linha}>
+                      <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        Não achei a compra nos 90 dias antes. Volta para qual Categoria?
+                        <select className="seletor" value={escolhas.categorias[s.linha.id] ?? ''} onChange={(e) => escolherCategoria(s.linha.id, e.target.value)}>
+                          <option value="" disabled>Escolha a Categoria</option>
+                          {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                        </select>
+                      </label>
+                    </Linha>
+                  ))}
                   {duvidosas.map((d) => {
                     const resposta = escolhas.duvidosas[d.linha.id];
                     return (
@@ -234,6 +252,29 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
                           <button type="button" className="chip" aria-pressed={resposta === 'outro'} onClick={() => escolherDuvidosa(d.linha.id, 'outro')}>É outro gasto</button>
                         </div>
                         {resposta === 'outro' && seletorDeCategoria(d.linha, d.sugerida)}
+                      </Linha>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+
+            {estornos.length > 0 && (
+              <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-estornos">
+                <h2 className="titulo" id="titulo-estornos">Estornos</h2>
+                <p className="rotulo" style={{ margin: '2px 0 0' }}>O dinheiro volta para a Categoria da compra original e desconta do gasto dela.</p>
+                <ul>
+                  {estornos.map((s) => {
+                    const daOriginal = s.original.linhaId ? (escolhas.categorias[s.original.linhaId] ?? novos.find((n) => n.linha.id === s.original.linhaId)?.sugerida ?? undefined) : s.original.categoriaId;
+                    return (
+                      <Linha key={s.linha.id} linha={s.linha} extra={`compra de ${dataCurta(s.original.data)}`}>
+                        <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          Volta para
+                          <select className="seletor" value={escolhas.categorias[s.linha.id] ?? daOriginal ?? 'outros'} onChange={(e) => escolherCategoria(s.linha.id, e.target.value)}>
+                            {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          </select>
+                        </label>
+                        <span className="so-leitor">Categoria da compra original: {nomeDaCategoria(daOriginal)}</span>
                       </Linha>
                     );
                   })}

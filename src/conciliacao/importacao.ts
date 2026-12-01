@@ -7,15 +7,26 @@
 import type { Fatura, LinhaDeFatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
 import type { Lancamento } from '../dominio/lancamento';
-import { dataNoMes, mesDaData, somarDias, somarMeses } from '../motor/datas';
+import { dataNoMes, diferencaEmDias, mesDaData, somarDias, somarMeses } from '../motor/datas';
 import { fixosDoMes } from '../motor/fixos';
+import { chaveDaLoja } from '../motor/recorrentes';
 import { conciliar } from './conciliacao';
 
 const ID_OUTROS = 'outros';
+/** O estorno procura a compra original até 90 dias antes dele. */
+export const DIAS_DO_ESTORNO = 90;
+
+/** "ESTORNO LOJA X" e "LOJA X" são a mesma Loja; "LOJA X" e "LOJA Y", não. */
+function mesmaLoja(a: string, b: string): boolean {
+  const x = chaveDaLoja(a.replace(/^(estorno|cr[eé]dito)\s+(de\s+)?/i, ''));
+  const y = chaveDaLoja(b);
+  if (!x || !y) return false;
+  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
+}
 
 export interface EntradaDaImportacao {
   fatura: Fatura;
-  /** Lançamentos do ciclo da Fatura, com folga de alguns dias para cada lado. */
+  /** Lançamentos do ciclo da Fatura, com folga: 3 dias depois e 90 antes (para achar a compra de um estorno). */
   lancamentos: readonly Lancamento[];
   fixos: readonly Fixo[];
   /** Categoria pela Loja aprendida (Regra de estabelecimento) ou por palavra-chave. */
@@ -32,15 +43,19 @@ export type ItemDaImportacao =
   /** Linha nova: vira Lançamento com a Categoria sugerida, que o Usuário pode trocar. */
   | { tipo: 'novo'; linha: LinhaDeFatura; lancamento: Lancamento; sugerida: string | null }
   /** Mesmo valor e data de um Lançamento, mas nome diferente: o Usuário decide. */
-  | { tipo: 'duvidosa'; linha: LinhaDeFatura; lancamento: Lancamento; novo: Lancamento; sugerida: string | null };
+  | { tipo: 'duvidosa'; linha: LinhaDeFatura; lancamento: Lancamento; novo: Lancamento; sugerida: string | null }
+  /** Estorno com a compra original achada: vira crédito (valor negativo) na Categoria dela. */
+  | { tipo: 'estorno'; linha: LinhaDeFatura; lancamento: Lancamento; original: { loja: string; data: string; linhaId?: string; categoriaId?: string } }
+  /** Estorno sem a compra original: o Usuário escolhe a Categoria do crédito. */
+  | { tipo: 'estorno-sem-par'; linha: LinhaDeFatura; lancamento: Lancamento };
 
 export interface RevisaoDaImportacao {
   fatura: Fatura;
-  /** Na ordem da Fatura. Pagamentos e estornos ficam de fora. */
+  /** Na ordem da Fatura. Pagamentos ficam de fora. */
   itens: ItemDaImportacao[];
   /** Lançamentos do ciclo que não apareceram na Fatura. Só um aviso: nada muda neles. */
   semPar: Lancamento[];
-  /** Pagamentos da fatura anterior e estornos. */
+  /** Pagamentos da fatura anterior. */
   ignoradas: number;
 }
 
@@ -80,6 +95,24 @@ function juntar(existente: Lancamento, linha: LinhaDeFatura): Lancamento {
   return { ...existente, data: linha.data, valor: linha.valor, idDaLinha: linha.id, ...(linha.parcela ? { parcela: linha.parcela } : {}) };
 }
 
+/** Procura a compra original do estorno: mesma Loja, valor igual ou maior, até 90 dias antes. A mais recente vence. */
+function itemDoEstorno(linha: LinhaDeFatura, e: EntradaDaImportacao): ItemDaImportacao {
+  const credito: Lancamento = { ...novoLancamento(linha, ID_OUTROS, e.agora), valor: -linha.valor };
+  const serve = (loja: string, valor: number, data: string) => {
+    const dias = diferencaEmDias(data, linha.data);
+    return valor >= linha.valor && dias >= 0 && dias <= DIAS_DO_ESTORNO && mesmaLoja(linha.loja, loja);
+  };
+  const candidatos: { loja: string; data: string; linhaId?: string; categoriaId?: string }[] = [
+    ...e.lancamentos.filter((l) => l.valor > 0 && serve(l.loja, l.valor, l.data))
+      .map((l) => ({ loja: l.loja, data: l.data, categoriaId: l.categoriaId })),
+    ...e.fatura.linhas.filter((l) => l.tipo === 'compra' && serve(l.loja, l.valor, l.data))
+      .map((l) => ({ loja: l.loja, data: l.data, linhaId: l.id })),
+  ].sort((a, b) => b.data.localeCompare(a.data));
+  const original = candidatos[0];
+  if (!original) return { tipo: 'estorno-sem-par', linha, lancamento: credito };
+  return { tipo: 'estorno', linha, lancamento: { ...credito, categoriaId: original.categoriaId ?? ID_OUTROS }, original };
+}
+
 export function prepararImportacao(e: EntradaDaImportacao): RevisaoDaImportacao {
   const periodo = periodoDaFatura(e.fatura.fechamento);
   const meses = [...new Set([mesDaData(periodo.de), mesDaData(periodo.ate)])];
@@ -98,6 +131,10 @@ export function prepararImportacao(e: EntradaDaImportacao): RevisaoDaImportacao 
 
   const itens: ItemDaImportacao[] = [];
   for (const linha of e.fatura.linhas) {
+    if (linha.tipo === 'estorno' && !jaImportadas.has(linha.id)) {
+      itens.push(itemDoEstorno(linha, e));
+      continue;
+    }
     if (ignoradas.has(linha.id)) continue;
     if (jaImportadas.has(linha.id)) {
       const categoriaId = pelaLinha.get(linha.id)?.categoriaId;
@@ -129,11 +166,14 @@ export function prepararImportacao(e: EntradaDaImportacao): RevisaoDaImportacao 
     const l = i.motivo === 'lancamento-sem-par' ? porId.get(i.lancamentoId) : undefined;
     return l ? [l] : [];
   });
-  return { fatura: e.fatura, itens, semPar, ignoradas: ignoradas.size };
+  const pagamentos = e.fatura.linhas.filter((l) => l.tipo === 'pagamento' && ignoradas.has(l.id)).length;
+  return { fatura: e.fatura, itens, semPar, ignoradas: pagamentos };
 }
 
 export function confirmarImportacao(r: RevisaoDaImportacao, escolhas: EscolhasDaImportacao): ConfirmacaoDaImportacao {
-  const faltam = r.itens.filter((i) => i.tipo === 'duvidosa' && !escolhas.duvidosas[i.linha.id]).map((i) => i.linha.id);
+  const faltam = r.itens
+    .filter((i) => (i.tipo === 'duvidosa' && !escolhas.duvidosas[i.linha.id]) || (i.tipo === 'estorno-sem-par' && !escolhas.categorias[i.linha.id]))
+    .map((i) => i.linha.id);
   if (faltam.length) return { pronto: false, faltam };
 
   const lancamentos: Lancamento[] = [];
@@ -149,6 +189,7 @@ export function confirmarImportacao(r: RevisaoDaImportacao, escolhas: EscolhasDa
 
   for (const item of r.itens) {
     let final: Lancamento | null = null;
+    if (item.tipo === 'estorno' || item.tipo === 'estorno-sem-par') continue;
     if (item.tipo === 'ja-importado') {
       if (item.categoriaId) categoriaDaLinha.set(item.linha.id, item.categoriaId);
       continue;
@@ -165,6 +206,16 @@ export function confirmarImportacao(r: RevisaoDaImportacao, escolhas: EscolhasDa
       lancamentos.push(final);
       categoriaDaLinha.set(item.linha.id, final.categoriaId);
     }
+  }
+
+  // Estornos por último: o da compra desta mesma Fatura usa a Categoria escolhida para ela.
+  for (const item of r.itens) {
+    if (item.tipo !== 'estorno' && item.tipo !== 'estorno-sem-par') continue;
+    const escolhida = escolhas.categorias[item.linha.id];
+    const daOriginal = item.tipo === 'estorno' ? (item.original.linhaId ? categoriaDaLinha.get(item.original.linhaId) : item.original.categoriaId) : undefined;
+    const categoriaId = escolhida ?? daOriginal ?? ID_OUTROS;
+    lancamentos.push({ ...item.lancamento, categoriaId });
+    categoriaDaLinha.set(item.linha.id, categoriaId);
   }
 
   const fatura: Fatura = {

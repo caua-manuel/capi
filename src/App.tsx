@@ -9,7 +9,7 @@ import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
 import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import type { Lancamento } from './dominio/lancamento';
 import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor';
-import { periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
+import { DIAS_DO_ESTORNO, periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
 import { gravarImportacao, listarLancamentosEntre } from './repositorio/importacao';
 import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
@@ -581,9 +581,9 @@ export function App() {
       {rota === 'importar-fatura' && (
         <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis}
           prepararRevisao={async (fatura) => {
-            // Folga de 3 dias para cada lado: a Conciliação aceita até 3 dias de diferença.
+            // Folga: 3 dias depois (a Conciliação aceita até 3 dias) e 90 antes (a compra original de um estorno).
             const { de, ate } = periodoDaFatura(fatura.fechamento);
-            const [lancamentosDoCiclo, regrasAtuais] = await Promise.all([listarLancamentosEntre(somarDias(de, -3), somarDias(ate, 3)), lerRegras()]);
+            const [lancamentosDoCiclo, regrasAtuais] = await Promise.all([listarLancamentosEntre(somarDias(de, -DIAS_DO_ESTORNO), somarDias(ate, 3)), lerRegras()]);
             return prepararImportacao({
               fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(),
               sugerirCategoria: (loja) => sugerirCategoria(loja, visiveis, regrasAtuais),
