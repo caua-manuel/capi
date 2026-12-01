@@ -218,6 +218,20 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 
 **Home minimalista (3 blocos)**: quanto ainda pode gastar este mês (e por dia); metas com barra e data; botão de lançar gasto.
 
+## Análise de gastos
+
+Explica para onde vai o dinheiro, só com regras fixas (sem IA) e no aparelho. Código: `src/motor/analise.ts`.
+
+- **Período:** os 3 meses fechados antes do mês atual, pela data da compra. O mês em andamento fica de fora.
+- **Média por mês:** o total dividido pelos meses que tiveram gasto. Sem gasto nos 3 meses, a tela explica o que falta.
+- **Por Grupo e por Categoria:** total, % do total e média por mês, em ordem do que mais pesa.
+- **Alta:** a Categoria em que o último mês fechado ficou pelo menos 20% **e** R$ 50 acima da média dos dois meses anteriores.
+- **Pequenos que somam:** compras abaixo de R$ 50. As Lojas com 3 ou mais compras pequenas aparecem (até 3).
+- **Lojas que mais pesam:** as 5 maiores pelo total. Nomes com a mesma raiz juntam ("IFOOD*LANCHES" entra em "iFood"); "Mercado Central" e "Mercado do Bairro" ficam separados.
+- **Recorrentes:** os da detecção de recorrentes, com o custo por ano somado e dividido por 12.
+- **Fim de semana:** a parte do total comprada no sábado e no domingo.
+- **Achados**, em ordem do impacto por mês: a Categoria que mais pesa (a partir de 25% do total); cada alta; os pequenos (a partir de 10% do total ou R$ 100 por mês); os Recorrentes; a Loja que mais pesa (a partir de 15%, e só se não for toda da Categoria já apontada).
+
 ## Limites e cuidados
 
 O app orienta e calcula; não recomenda produtos específicos nem substitui um planejador certificado.
