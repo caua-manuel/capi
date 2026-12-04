@@ -208,6 +208,23 @@ it('aceita os formatos de Valor do Atalhos e entrega os Pendentes com a quantia 
   );
 });
 
+it('aceita o cartão opcional do Atalho e entrega com o Pendente; cartão estranho não recusa o pagamento', async () => {
+  const codigo = await inscrever();
+  enviarPush.mockResolvedValue(new RespostaDoSimulador(null, { status: 201 }));
+  expect((await pagar(codigo, { valor: '10,00', loja: 'Padaria', cartao: '  Nubank‮Ultravioleta ' })).status).toBe(202);
+  expect((await pagar(codigo, { valor: '11,00', loja: 'Padaria' })).status).toBe(202);
+  expect((await pagar(codigo, { valor: '12,00', loja: 'Padaria', cartao: 42 })).status).toBe(202);
+  expect((await pagar(codigo, { valor: '13,00', loja: 'Padaria', cartao: 'c'.repeat(61) })).status).toBe(202);
+  expect((await pagar(codigo, { valor: '14,00', loja: 'Padaria', cartao: '   ' })).status).toBe(202);
+  expect(await (await pendentes(codigo)).json()).toEqual([
+    { id: expect.any(String), valor: '10,00', loja: 'Padaria', cartao: 'NubankUltravioleta' },
+    { id: expect.any(String), valor: '11,00', loja: 'Padaria' },
+    { id: expect.any(String), valor: '12,00', loja: 'Padaria' },
+    { id: expect.any(String), valor: '13,00', loja: 'Padaria' },
+    { id: expect.any(String), valor: '14,00', loja: 'Padaria' },
+  ]);
+});
+
 it('recusa Valor inválido ou Loja inválida e mostra até 30 caracteres do Valor recebido', async () => {
   const codigo = await inscrever();
   for (const valor of ['Valor', '', 'R$ -1,00', '−12,50', -1, 2.005, '9'.repeat(31), 0]) {

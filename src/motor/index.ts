@@ -13,7 +13,8 @@ import type { Meta } from '../dominio/meta';
 import { analisarDividas, type AnaliseDasDividas } from './dividas';
 import { detectarRecorrentes, type Recorrente } from './recorrentes';
 import type { Fatura } from '../dominio/fatura';
-import { preverFatura, type Cartao, type PrevisaoDeFatura } from './previsao';
+import type { CartoesDoUsuario } from '../dominio/cartao';
+import { preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
 import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
 import { gastoAteOSalario, type GastoAteOSalario } from './salario';
@@ -36,8 +37,8 @@ export interface EntradaDoMotor {
   metas?: readonly Meta[];
   /** Faturas já importadas (só as linhas, nunca o texto colado). */
   faturas?: readonly Fatura[];
-  /** Dia de fechamento e de vencimento do cartão; sem ele não há Previsão de fatura. */
-  cartao?: Cartao;
+  /** Os cartões e o padrão; sem cartão não há Previsão de fatura. */
+  cartoes?: CartoesDoUsuario;
   /** Avisos já mostrados, para o limite de 3 por semana. */
   avisosMostrados?: readonly AvisoMostrado[];
   /** Dia em que o app foi aberto pela última vez antes de hoje, AAAA-MM-DD. */
@@ -67,7 +68,10 @@ export interface SaidaDoMotor {
   /** Nulo quando não há Dívidas. */
   dividas: AnaliseDasDividas | null;
   recorrentes: Recorrente[];
+  /** O total de todos os cartões (com um só, a Previsão dele). Nulo sem cartão. */
   previsao: PrevisaoDeFatura | null;
+  /** Uma por cartão, na ordem dos cartões. */
+  previsoes: PrevisaoDoCartao[];
   avisos: Aviso[];
   dicas: Dica[];
   /** Só quando o objetivo inclui investir e o perfil foi respondido. */
@@ -97,10 +101,11 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
   const gastoHoje = gastoAteOSalario(e.hoje, e.onboarding.diaDoSalario, diagnostico.renda, mesDoPlano.totalDosFixos, metas.aporteTotal, e.lancamentos);
   const dividas = analisarDividas(e.onboarding.dividas, diagnostico.sobra, diagnostico.renda, e.onboarding.pagaAlemDasParcelas);
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);
-  const previsao = e.cartao ? preverFatura({
-    hoje: e.hoje, cartao: e.cartao, lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos, recorrentes,
+  const previsoes = e.cartoes ? preverFaturasPorCartao({
+    hoje: e.hoje, cartoes: e.cartoes, lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos,
     iofInternacional: e.parametros.iofInternacional,
-  }) : null;
+  }) : [];
+  const previsao = somarPrevisoes(previsoes);
   const avisos = escolherAvisos({
     hoje: e.hoje, onboarding: e.onboarding, plano, metas, recorrentes, avisosMostrados: e.avisosMostrados ?? [], ultimaAbertura: e.ultimaAbertura,
   });
@@ -113,5 +118,5 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     ? sugerirInvestimento(e.onboarding.perfilDeInvestidor, reservaCompleta)
     : null;
   const evolucao = evolucaoDaFatura({ hoje: e.hoje, lancamentos: e.lancamentos, categorias: e.categorias });
-  return { diagnostico, mesDoPlano, plano, gastoHoje, metas, dividas, recorrentes, previsao, avisos, dicas, investimento, evolucao };
+  return { diagnostico, mesDoPlano, plano, gastoHoje, metas, dividas, recorrentes, previsao, previsoes, avisos, dicas, investimento, evolucao };
 }

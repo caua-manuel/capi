@@ -2,7 +2,7 @@ import type { Lancamento } from '../dominio/lancamento';
 import { mesDaData, somarDias } from './datas';
 import type { Centavos } from './dinheiro';
 import type { TetoDaCategoria } from './plano';
-import type { PrevisaoDeFatura } from './previsao';
+import type { PrevisaoDoCartao } from './previsao';
 
 export interface PreferenciasDeAvisosPush {
   teto: boolean;
@@ -14,7 +14,8 @@ export const AVISOS_PUSH_DESLIGADOS: PreferenciasDeAvisosPush = { teto: false, f
 
 type AvisoParaPush = { id: string; data: string; hora: string } & (
   | { tipo: 'teto'; categoriaId: string; percentual: 80 | 100 }
-  | { tipo: 'fatura'; total: Centavos }
+  /** `cartao` é o nome, só quando há mais de um cartão. */
+  | { tipo: 'fatura'; total: Centavos; cartao: string | null }
   | { tipo: 'resumo'; total: Centavos; maiorCategoriaId: string | null }
 );
 
@@ -23,11 +24,12 @@ interface Entrada {
   hora: string;
   preferencias: PreferenciasDeAvisosPush;
   tetos: readonly TetoDaCategoria[];
-  previsao: PrevisaoDeFatura | null;
+  /** Uma por cartão: cada cartão avisa 3 dias antes do próprio fechamento. */
+  previsoes: readonly PrevisaoDoCartao[];
   lancamentos: readonly Lancamento[];
 }
 
-export function avisosParaAgendar({ hoje, hora, preferencias, tetos, previsao, lancamentos }: Entrada): AvisoParaPush[] {
+export function avisosParaAgendar({ hoje, hora, preferencias, tetos, previsoes, lancamentos }: Entrada): AvisoParaPush[] {
   const agenda: AvisoParaPush[] = [];
   if (preferencias.teto) {
     for (const teto of tetos) {
@@ -38,9 +40,13 @@ export function avisosParaAgendar({ hoje, hora, preferencias, tetos, previsao, l
     }
   }
 
-  if (preferencias.fatura && previsao) {
-    const data = somarDias(previsao.ciclo.ate, -3);
-    if (data >= hoje) agenda.push({ id: `fatura:${previsao.ciclo.ate}`, data, hora: '09:00', tipo: 'fatura', total: previsao.total });
+  if (preferencias.fatura) {
+    for (const { cartaoId, nome, previsao } of previsoes) {
+      const data = somarDias(previsao.ciclo.ate, -3);
+      if (data < hoje) continue;
+      agenda.push({ id: `fatura:${cartaoId}:${previsao.ciclo.ate}`, data, hora: '09:00', tipo: 'fatura', total: previsao.total,
+        cartao: previsoes.length > 1 ? nome : null });
+    }
   }
 
   if (preferencias.resumo) {

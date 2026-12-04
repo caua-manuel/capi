@@ -6,7 +6,7 @@ import { nomesParecidos } from '../conciliacao/conciliacao';
 import { dataNoMes, diferencaEmDias, diferencaEmMeses, mesDaData, mesesCompletosEntre, somarMeses } from './datas';
 import type { Centavos } from './dinheiro';
 import { fixosDoMes } from './fixos';
-import type { Cartao } from './previsao';
+import { cartaoDe, type CartoesDoUsuario } from '../dominio/cartao';
 import type { Recorrente } from './recorrentes';
 
 export type TipoDeCompromisso = 'fixo' | 'parcela' | 'recorrente' | 'anual' | 'salario';
@@ -45,7 +45,8 @@ export interface EntradaDoCalendario {
   /** Lançamentos, para as Parcelas de compras parceladas digitadas à mão. */
   lancamentos?: readonly Lancamento[];
   faturas: readonly Fatura[];
-  cartao?: Cartao;
+  /** Os cartões: cada Fatura tem as Parcelas no dia de vencimento do cartão dela. */
+  cartoes?: CartoesDoUsuario;
   anuais: readonly AnualDeclarado[];
   /** Dia em que a renda cai e quanto cai; aparece como entrada, sem entrar nos totais. */
   salario?: { dia: number; valor: Centavos };
@@ -60,7 +61,12 @@ const TOLERANCIA_DE_DIAS = 3;
 /** A linha do tempo dos próximos 3 meses: Fixos, Parcelas, Recorrentes e Anuais com a Caixinha. */
 export function montarCalendario(e: EntradaDoCalendario): Calendario {
   const mesAtual = mesDaData(e.hoje);
-  const ultimaFatura = [...e.faturas].sort((a, b) => b.fechamento.localeCompare(a.fechamento))[0];
+  // A última Fatura de cada cartão (sem cartões, a última de todas).
+  const ultimas = new Map<string, Fatura>();
+  for (const f of [...e.faturas].sort((a, b) => b.fechamento.localeCompare(a.fechamento))) {
+    const cartaoId = (e.cartoes ? cartaoDe(f.cartaoId, e.cartoes) : null) ?? '';
+    if (!ultimas.has(cartaoId)) ultimas.set(cartaoId, f);
+  }
   const meses: MesDoCalendario[] = [];
 
   for (let i = 0; i < MESES_NA_LINHA_DO_TEMPO; i++) {
@@ -74,9 +80,10 @@ export function montarCalendario(e: EntradaDoCalendario): Calendario {
     const manuais = (e.lancamentos ?? []).filter((l) => l.parcela && l.origem !== 'importacao' && mesDaData(l.data) === mes);
     for (const l of manuais) compromissos.push({ data: l.data, tipo: 'parcela', nome: l.loja, valor: l.valor, parcela: l.parcela });
 
-    if (ultimaFatura) {
+    for (const [cartaoId, ultimaFatura] of ultimas) {
       const passos = diferencaEmMeses(mesDaData(ultimaFatura.fechamento), mes);
-      const diaDoVencimento = e.cartao?.diaDeVencimento ?? Number(ultimaFatura.vencimento.slice(8, 10));
+      const cartao = e.cartoes?.cartoes.find((c) => c.id === cartaoId);
+      const diaDoVencimento = cartao?.diaDeVencimento ?? Number(ultimaFatura.vencimento.slice(8, 10));
       for (const linha of ultimaFatura.linhas) {
         if (linha.tipo !== 'compra' || !linha.parcela) continue;
         const atual = linha.parcela.atual + passos;

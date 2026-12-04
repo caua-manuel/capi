@@ -78,6 +78,10 @@ _Evitar_: envelope, pote
 
 ## Cartão
 
+**Cartão padrão**:
+O cartão que recebe os gastos lançados à mão e os do Atalho que não casam com nenhum cartão pelo nome. Quem tinha só as datas do cartão ganha o cartão "Principal", que vira o padrão.
+_Evitar_: cartão principal (como termo geral), cartão default
+
 **Fatura**:
 O extrato de um ciclo do cartão, entre dois fechamentos, com data de vencimento.
 _Evitar_: extrato, conta do cartão

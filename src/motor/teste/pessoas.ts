@@ -1,3 +1,4 @@
+import { cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, type CartoesDoUsuario, type DatasDoCartao } from '../../dominio/cartao';
 // Pessoas fictícias para os testes do Motor. Nenhum dado real.
 import { CATEGORIAS_PADRAO } from '../../dominio/categorias';
 import type { RespostasDoOnboarding } from '../../dominio/onboarding';
@@ -74,3 +75,6 @@ export function entrada(respostas: RespostasDoOnboarding, extra: Partial<Entrada
 }
 
 export const rodar = (respostas: RespostasDoOnboarding, extra: Partial<EntradaDoMotor> = {}) => calcular(entrada(respostas, extra));
+
+/** Um cartão só (o Principal, padrão) com estas datas, como os dados de antes dos vários cartões. */
+export const comCartao = (datas: DatasDoCartao): CartoesDoUsuario => ({ cartoes: [cartaoPrincipal(datas)], padrao: ID_DO_CARTAO_PRINCIPAL });

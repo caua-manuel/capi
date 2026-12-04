@@ -46,3 +46,10 @@ it('respeita a opção desligada e uma Regra apagada', async () => {
   expect(await salvarLojasConhecidas(data)).toEqual([]);
   expect(await listarPendentesDoAtalho()).toEqual([padaria]);
 });
+
+it('o gasto salvo sozinho entra no cartão que o Capi casou com o nome mandado pelo Atalho', async () => {
+  await gravarRegra('padaria sao jose', 'mercado');
+  await gravarPendentesDoAtalho([{ ...padaria, cartao: 'Nubank Ultravioleta' }]);
+  await salvarLojasConhecidas(data, (p) => (p.cartao?.startsWith('Nubank') ? 'nubank' : 'principal'));
+  expect(await listarLancamentosDoMes('2026-11')).toEqual([expect.objectContaining({ valor: 3200, cartaoId: 'nubank' })]);
+});

@@ -1,3 +1,4 @@
+import { comCartao as comCartaoPrincipal } from './teste/pessoas';
 import { describe, expect, it } from 'vitest';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
@@ -47,10 +48,24 @@ describe('Calendário dos próximos 3 meses', () => {
       id: 'f', fechamento: '2026-12-05', vencimento: '2026-12-12',
       linhas: [{ id: 'l1', data: '2026-11-20', loja: 'Loja X', valor: 30000, tipo: 'compra', parcela: { atual: 2, total: 3 } }],
     };
-    const c = montarCalendario({ ...base, faturas: [fatura], cartao: { diaDeFechamento: 5, diaDeVencimento: 12 } });
+    const c = montarCalendario({ ...base, faturas: [fatura], cartoes: comCartaoPrincipal({ diaDeFechamento: 5, diaDeVencimento: 12 }) });
     const parcelas = c.meses.flatMap((m) => m.compromissos.filter((x) => x.tipo === 'parcela'));
     expect(parcelas).toHaveLength(1);
     expect(parcelas[0]).toMatchObject({ data: '2027-01-12', valor: 30000 });
+  });
+
+  it('com dois cartões, as Parcelas de cada Fatura caem no dia de vencimento do cartão dela', () => {
+    const parcelada = (id: string, cartaoId: string, loja: string): Fatura => ({
+      id, cartaoId, fechamento: '2026-12-05', vencimento: '2026-12-12',
+      linhas: [{ id: `${id}-l`, data: '2026-11-20', loja, valor: 10000, tipo: 'compra', parcela: { atual: 1, total: 2 } }],
+    });
+    const cartoes = { padrao: 'a', cartoes: [
+      { id: 'a', nome: 'A', banco: 'itau' as const, diaDeFechamento: 5, diaDeVencimento: 12 },
+      { id: 'b', nome: 'B', banco: 'nubank' as const, diaDeFechamento: 5, diaDeVencimento: 25 },
+    ] };
+    const c = montarCalendario({ ...base, faturas: [parcelada('fa', 'a', 'Loja A'), parcelada('fb', 'b', 'Loja B')], cartoes });
+    const parcelas = c.meses.flatMap((m) => m.compromissos.filter((x) => x.tipo === 'parcela'));
+    expect(parcelas.map((p) => [p.nome, p.data])).toEqual([['Loja A', '2027-01-12'], ['Loja B', '2027-01-25']]);
   });
 
   it('Recorrente que já é um Fixo não conta duas vezes', () => {

@@ -71,6 +71,7 @@ export function Atalho() {
                       <li><code>valor</code> recebe a variável <strong>Quantia</strong>.</li>
                       <li><code>loja</code> recebe a variável <strong>Comerciante</strong>.</li>
                     </ul>
+                    Se você tem mais de um cartão, adicione também o campo opcional <code>cartao</code>, que recebe a variável <strong>Cartão ou Tíquete</strong>. O Capi põe o gasto no cartão de mesmo nome; sem esse campo, ou sem um nome parecido, o gasto vai para o cartão padrão.
                   </dd>
                 </div>
               </dl>

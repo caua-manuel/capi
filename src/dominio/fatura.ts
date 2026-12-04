@@ -26,6 +26,8 @@ export interface LinhaDeFatura {
 /** O extrato de um ciclo do cartão, entre dois fechamentos. */
 export interface Fatura {
   id: string;
+  /** Cartão da Fatura. Ausente só em dados de antes dos vários cartões. */
+  cartaoId?: string;
   /** Data de fechamento do ciclo, AAAA-MM-DD. */
   fechamento: string;
   vencimento: string;

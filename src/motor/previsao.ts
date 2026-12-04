@@ -1,17 +1,14 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
+import { cartaoDe, type CartoesDoUsuario, type DatasDoCartao } from '../dominio/cartao';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
 import { lojaPreenchida, type Lancamento } from '../dominio/lancamento';
 import { dataNoMes, diferencaEmDias, diferencaEmMeses, mesDaData, somarDias, somarMeses } from './datas';
 import type { Centavos } from './dinheiro';
 import { fixosDoMes } from './fixos';
-import type { Recorrente } from './recorrentes';
+import { detectarRecorrentes, type Recorrente } from './recorrentes';
 
-/** Datas do cartão do Usuário. */
-export interface Cartao {
-  diaDeFechamento: number;
-  diaDeVencimento: number;
-}
+export type { Cartao, DatasDoCartao } from '../dominio/cartao';
 
 export type OrigemDoItem = 'lancamento' | 'parcela' | 'recorrente' | 'fixo';
 
@@ -49,7 +46,7 @@ export function noCartao(l: Lancamento): boolean {
   return l.categoriaId !== 'pix-pessoas' && !/^pix\b/i.test(l.loja.trim());
 }
 
-export function cicloDaFatura(hoje: string, cartao: Cartao) {
+export function cicloDaFatura(hoje: string, cartao: DatasDoCartao) {
   const mes = mesDaData(hoje);
   const fechaEsteMes = Number(hoje.slice(8, 10)) <= cartao.diaDeFechamento;
   const mesDoFechamento = fechaEsteMes ? mes : somarMeses(mes, 1);
@@ -59,7 +56,7 @@ export function cicloDaFatura(hoje: string, cartao: Cartao) {
   return { de, ate, vencimento: dataNoMes(mesDoVencimento, cartao.diaDeVencimento) };
 }
 
-export function ciclosDosLancamentos(hoje: string, cartao: Cartao, lancamentos: readonly Lancamento[]) {
+export function ciclosDosLancamentos(hoje: string, cartao: DatasDoCartao, lancamentos: readonly Lancamento[]) {
   const mesAtual = mesDaData(cicloDaFatura(hoje, cartao).ate);
   const porMes = new Map<string, Lancamento[]>();
   let primeiroMes = somarMeses(mesAtual, -1);
@@ -97,7 +94,7 @@ export function filtrarLancamentosDaFatura(lancamentos: readonly Lancamento[], c
 
 export interface EntradaDaPrevisao {
   hoje: string;
-  cartao: Cartao;
+  cartao: DatasDoCartao;
   lancamentos: readonly Lancamento[];
   faturas: readonly Fatura[];
   fixos: readonly Fixo[];
@@ -149,6 +146,16 @@ export function preverFatura(e: EntradaDaPrevisao): PrevisaoDeFatura {
     itens.push({ origem: 'recorrente', loja: r.loja, valor, categoriaId: r.categoriaId ?? 'assinaturas', data });
   }
 
+  return {
+    ciclo,
+    diasAteFechamento: diferencaEmDias(e.hoje, ciclo.ate),
+    total: itens.reduce((s, i) => s + i.valor, 0),
+    porCategoria: agruparPorCategoria(itens),
+    itens,
+  };
+}
+
+function agruparPorCategoria(itens: readonly ItemDaPrevisao[]): CategoriaNaPrevisao[] {
   const porCategoria = new Map<string, { total: Centavos; lojas: Map<string, Centavos> }>();
   for (const i of itens) {
     const c = porCategoria.get(i.categoriaId) ?? { total: 0, lojas: new Map() };
@@ -157,15 +164,61 @@ export function preverFatura(e: EntradaDaPrevisao): PrevisaoDeFatura {
     c.lojas.set(loja, (c.lojas.get(loja) ?? 0) + i.valor);
     porCategoria.set(i.categoriaId, c);
   }
+  return [...porCategoria].map(([categoriaId, c]) => ({
+    categoriaId, total: c.total,
+    lojas: [...c.lojas].map(([loja, total]) => ({ loja, total })).sort((a, b) => b.total - a.total).slice(0, LOJAS_POR_CATEGORIA),
+  })).sort((a, b) => b.total - a.total);
+}
 
+export interface PrevisaoDoCartao {
+  cartaoId: string;
+  nome: string;
+  previsao: PrevisaoDeFatura;
+}
+
+export interface EntradaDasPrevisoes {
+  hoje: string;
+  cartoes: CartoesDoUsuario;
+  lancamentos: readonly Lancamento[];
+  faturas: readonly Fatura[];
+  fixos: readonly Fixo[];
+  iofInternacional: number;
+}
+
+/**
+ * Uma Previsão de fatura para cada cartão, na ordem dos cartões. Cada uma usa os Lançamentos,
+ * as Faturas e os Recorrentes do próprio cartão; os Fixos no cartão entram no cartão padrão.
+ */
+export function preverFaturasPorCartao(e: EntradaDasPrevisoes): PrevisaoDoCartao[] {
+  return e.cartoes.cartoes.map((cartao) => {
+    const doCartao = (cartaoId: string | undefined) => cartaoDe(cartaoId, e.cartoes) === cartao.id;
+    const faturas = e.faturas.filter((f) => doCartao(f.cartaoId));
+    const previsao = preverFatura({
+      hoje: e.hoje, cartao, faturas,
+      lancamentos: e.lancamentos.filter((l) => doCartao(l.cartaoId)),
+      fixos: cartao.id === e.cartoes.padrao ? e.fixos : [],
+      recorrentes: detectarRecorrentes(faturas, e.iofInternacional),
+      iofInternacional: e.iofInternacional,
+    });
+    return { cartaoId: cartao.id, nome: cartao.nome, previsao };
+  });
+}
+
+/**
+ * O total de todos os cartões. O ciclo e os dias até o fechamento são os do cartão que fecha
+ * primeiro. Com um cartão só, é a Previsão dele.
+ */
+export function somarPrevisoes(lista: readonly PrevisaoDoCartao[]): PrevisaoDeFatura | null {
+  const [unica] = lista;
+  if (!unica) return null;
+  if (lista.length === 1) return unica.previsao;
+  const primeira = [...lista].sort((a, b) => a.previsao.ciclo.ate.localeCompare(b.previsao.ciclo.ate))[0]!.previsao;
+  const itens = lista.flatMap((p) => p.previsao.itens);
   return {
-    ciclo,
-    diasAteFechamento: diferencaEmDias(e.hoje, ciclo.ate),
-    total: itens.reduce((s, i) => s + i.valor, 0),
-    porCategoria: [...porCategoria].map(([categoriaId, c]) => ({
-      categoriaId, total: c.total,
-      lojas: [...c.lojas].map(([loja, total]) => ({ loja, total })).sort((a, b) => b.total - a.total).slice(0, LOJAS_POR_CATEGORIA),
-    })).sort((a, b) => b.total - a.total),
+    ciclo: primeira.ciclo,
+    diasAteFechamento: primeira.diasAteFechamento,
+    total: lista.reduce((s, p) => s + p.previsao.total, 0),
+    porCategoria: agruparPorCategoria(itens),
     itens,
   };
 }

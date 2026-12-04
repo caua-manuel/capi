@@ -6,12 +6,15 @@ export interface Inscricao {
 export interface Pagamento {
   valor: number;
   loja: string;
+  /** Nome do cartão ("Cartão ou Tíquete" no Atalho). Opcional. */
+  cartao?: string;
 }
 
 export interface Pendente {
   id: string;
   valor: string;
   loja: string;
+  cartao?: string;
 }
 
 export const ORIGEM_DO_APP = 'https://caua-manuel.github.io';
@@ -81,9 +84,16 @@ function valorEmCentavos(dado: unknown): number | null {
 
 export function lerPagamento(dado: unknown): Pagamento | null {
   if (!objeto(dado) || typeof dado.loja !== 'string' || dado.loja.length > 60) return null;
-  const loja = dado.loja.replace(/\p{Bidi_Control}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  const loja = limparTexto(dado.loja);
   const valor = valorEmCentavos(dado.valor);
-  return valor !== null && loja ? { valor, loja } : null;
+  if (valor === null || !loja) return null;
+  // O cartão é opcional: se vier estranho, o pagamento entra sem ele (e vai para o cartão padrão).
+  const cartao = typeof dado.cartao === 'string' && dado.cartao.length <= 60 ? limparTexto(dado.cartao) : '';
+  return cartao ? { valor, loja, cartao } : { valor, loja };
+}
+
+function limparTexto(texto: string): string {
+  return texto.replace(/\p{Bidi_Control}/gu, '').replace(/[\s\p{Cc}]+/gu, ' ').trim();
 }
 
 export function centavosParaTexto(valor: number, agrupar = false): string {

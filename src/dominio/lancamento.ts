@@ -23,4 +23,6 @@ export interface Lancamento {
   parcela?: { atual: number; total: number };
   /** Compra parcelada digitada à mão: todas as Parcelas apontam para o id da primeira. */
   compraId?: string;
+  /** Cartão em que foi pago. Ausente: o cartão padrão. */
+  cartaoId?: string;
 }

@@ -1,3 +1,4 @@
+import { comCartao as comCartaoPrincipal } from './teste/pessoas';
 // Casos achados na auditoria da Fase B.
 import { describe, expect, it } from 'vitest';
 import type { Fixo } from '../dominio/fixo';
@@ -21,8 +22,8 @@ describe('Auditoria da Fase B', () => {
   });
 
   it('Pix no "Posso comprar?" não muda a Previsão de fatura', () => {
-    const comCartao = entrada(ana, { cartao: { diaDeFechamento: 5, diaDeVencimento: 15 } });
+    const comCartao = entrada(ana, { cartoes: comCartaoPrincipal({ diaDeFechamento: 5, diaDeVencimento: 15 }) });
     const r = avaliarCompra(comCartao, { preco: 10000, parcelas: 1, categoriaId: 'pix-pessoas' });
-    expect(r.previsao).toEqual({ antes: 0, depois: 0 });
+    expect(r.previsao).toEqual({ cartao: 'Principal', antes: 0, depois: 0 });
   });
 });

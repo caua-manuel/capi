@@ -184,7 +184,10 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
         const pagamento = dados.get(referencia.chave);
         // Em caso de atraso do KV, preserve a referência para a próxima leitura.
         if (!pagamento || referencia.expira <= Date.now()) continue;
-        pendentes.push({ id: referencia.id, valor: centavosParaTexto(pagamento.valor), loja: pagamento.loja });
+        pendentes.push({
+          id: referencia.id, valor: centavosParaTexto(pagamento.valor), loja: pagamento.loja,
+          ...(pagamento.cartao ? { cartao: pagamento.cartao } : {}),
+        });
       }
     }
 

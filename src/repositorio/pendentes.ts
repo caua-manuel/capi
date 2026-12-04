@@ -66,7 +66,8 @@ export async function salvarPendenteComoLancamento(id: string, lancamento: Lanca
   })()]);
 }
 
-export async function salvarLojasConhecidas(data: string): Promise<SalvamentoAutomatico[]> {
+/** Salva sozinhos os Pendentes de Loja conhecida. `cartaoDoPendente` diz em que cartão cada um entra. */
+export async function salvarLojasConhecidas(data: string, cartaoDoPendente: (p: PendenteDoAtalho) => string | null = () => null): Promise<SalvamentoAutomatico[]> {
   const db = await abrirBanco();
   const tx = db.transaction(['ajustes', 'categorias', 'regras', 'pendentes', 'pendentesResolvidos', 'lancamentos'], 'readwrite');
   const pendentes = tx.objectStore('pendentes');
@@ -86,6 +87,8 @@ export async function salvarLojasConhecidas(data: string): Promise<SalvamentoAut
         id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId,
         data, origem: 'applepay', criadoEm: new Date().toISOString(),
       };
+      const cartaoId = cartaoDoPendente(pendente);
+      if (cartaoId) lancamento.cartaoId = cartaoId;
       await lancamentos.add(lancamento);
       await resolvidos.put(resolvido(pendente.id));
       await pendentes.delete(pendente.id);

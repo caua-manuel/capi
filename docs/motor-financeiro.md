@@ -122,6 +122,8 @@ Ao importar a fatura, o motor ignora "Pagamento de fatura" e estornos, separa IO
 
 **Cartão ≠ mês**: a fatura cobre do fechamento anterior ao atual. Guardar data da compra e fatura de cobrança separadamente; os gráficos usam o mês da compra, o fluxo de caixa usa o mês do pagamento.
 
+**Vários cartões**: cada Lançamento e cada Fatura pertencem a um cartão; sem cartão, valem do **Cartão padrão**. A Previsão de fatura é feita por cartão, com o ciclo, os Lançamentos, as Parcelas e os Recorrentes daquele cartão (Recorrentes detectados só nas Faturas dele). Fixos no cartão entram só no padrão. O total soma as previsões, com o ciclo do cartão que fecha primeiro; com um cartão só, o total é a previsão dele. Quanto posso gastar e os Tetos usam o total; Posso comprar? simula a compra no cartão padrão; o aviso de fechamento e as Parcelas do Calendário saem por cartão, cada um no próprio vencimento. A Fatura importada ganha o código cartão + fechamento, então reimportar não duplica.
+
 ## Planos de metas: cálculos e priorização
 
 As metas seguem uma escada fixa; o dinheiro vai para o degrau de baixo antes de subir, exceto metas com data marcada, que recebem sua parcela mínima desde já.

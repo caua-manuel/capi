@@ -131,3 +131,15 @@ it('retém o lote se a transação abortar e só confirma a entrega depois de gr
     method: 'POST', body: JSON.stringify([primeiro.id, segundo.id]),
   }));
 });
+
+it('guarda o nome do cartão quando a ponte manda, e ignora cartão que não é texto', () => {
+  expect(interpretarPendentes([
+    { id: 'com', valor: '10,00', loja: 'Padaria', cartao: ' Nubank ' },
+    { id: 'sem', valor: '11,00', loja: 'Padaria' },
+    { id: 'estranho', valor: '12,00', loja: 'Padaria', cartao: 42 },
+  ])).toEqual([
+    { id: 'com', valor: 1000, loja: 'Padaria', cartao: 'Nubank' },
+    { id: 'sem', valor: 1100, loja: 'Padaria' },
+    { id: 'estranho', valor: 1200, loja: 'Padaria' },
+  ]);
+});

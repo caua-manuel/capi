@@ -119,7 +119,8 @@ export function interpretarPendentes(dados: unknown): PendenteDoAtalho[] {
     const loja = dado.loja.trim();
     if (valor === null || !Number.isSafeInteger(valor) || valor <= 0 || !loja || ids.has(dado.id)) continue;
     ids.add(dado.id);
-    fila.push({ id: dado.id, valor, loja });
+    const cartao = typeof dado.cartao === 'string' ? dado.cartao.trim().slice(0, 60) : '';
+    fila.push(cartao ? { id: dado.id, valor, loja, cartao } : { id: dado.id, valor, loja });
   }
   return fila;
 }

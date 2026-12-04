@@ -9,16 +9,12 @@
 //   ao lado ou logo embaixo.
 // O que ele acha é uma sugestão: a Tela mostra, a pessoa confirma o total e corrige.
 
+import type { Banco } from '../dominio/cartao';
 import type { Fatura, LinhaDeFatura, TipoDeLinha } from '../dominio/fatura';
 import type { Centavos } from '../motor/dinheiro';
 import type { ItemDeTexto, PaginaDoPdf } from './pdf';
 
-export type Banco = 'picpay' | 'inter' | 'nubank' | 'itau' | 'bradesco' | 'santander' | 'c6' | 'bb' | 'caixa' | 'outro';
-
-export const NOMES_DOS_BANCOS: Record<Banco, string> = {
-  picpay: 'PicPay', inter: 'Inter', nubank: 'Nubank', itau: 'Itaú', bradesco: 'Bradesco',
-  santander: 'Santander', c6: 'C6', bb: 'Banco do Brasil', caixa: 'Caixa', outro: 'Outro banco',
-};
+export { NOMES_DOS_BANCOS, type Banco } from '../dominio/cartao';
 
 /** Como cada banco costuma aparecer no texto da Fatura (sem acento, minúsculo). */
 const MARCAS_DOS_BANCOS: [Exclude<Banco, 'outro'>, RegExp][] = [
@@ -127,8 +123,8 @@ export function somaDasLinhas(linhas: readonly Pick<LinhaLida, 'valor' | 'tipo'>
   return linhas.reduce((s, l) => (l.tipo === 'pagamento' ? s : l.tipo === 'estorno' ? s - l.valor : s + l.valor), 0);
 }
 
-/** Junta as linhas lidas (e corrigidas na Tela) com as datas confirmadas numa Fatura com ids estáveis. */
-export function montarFatura(e: { banco: Banco; fechamento: string; vencimento: string; linhas: readonly LinhaLida[] }): Fatura {
+/** Junta as linhas lidas (e corrigidas na Tela) com as datas confirmadas numa Fatura com ids estáveis. O código da Fatura é o cartão mais o fechamento. */
+export function montarFatura(e: { banco: Banco; cartaoId?: string; fechamento: string; vencimento: string; linhas: readonly LinhaLida[] }): Fatura {
   const vistos = new Map<string, number>();
   const linhas = e.linhas.map((l): LinhaDeFatura => {
     const data = dataCompleta(l, e.fechamento);
@@ -140,7 +136,9 @@ export function montarFatura(e: { banco: Banco; fechamento: string; vencimento: 
     if (l.emDolar) linha.emDolar = true;
     return linha;
   });
-  return { id: `${e.banco}-${e.fechamento}`, fechamento: e.fechamento, vencimento: e.vencimento, linhas };
+  const fatura: Fatura = { id: `${e.cartaoId ?? e.banco}-${e.fechamento}`, fechamento: e.fechamento, vencimento: e.vencimento, linhas };
+  if (e.cartaoId) fatura.cartaoId = e.cartaoId;
+  return fatura;
 }
 
 /**
