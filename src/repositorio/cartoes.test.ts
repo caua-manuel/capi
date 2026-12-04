@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { abrirBanco, fecharBanco } from './banco';
 import { gerarArquivoDeBackup, restaurarArquivoDeBackup } from './backup';
-import { lerCartoes, salvarCartoes } from './cartoes';
+import { apagarCartao, lerCartoes, salvarCartoes } from './cartoes';
 import { listarFaturas } from './faturas';
 import { listarLancamentos } from './lancamentos';
 import { gravarImportacao, listarLancamentosEntre } from './importacao';
@@ -85,6 +85,26 @@ describe('Vários cartões no Repositório', () => {
     expect((await lerCartoes()).cartoes).toEqual([{ id: 'principal', nome: 'Principal', banco: 'outro', diaDeFechamento: 5, diaDeVencimento: 10 }]);
     await salvarCartoes({ cartoes: [], padrao: null });
     expect(await lerCartoes()).toEqual({ cartoes: [], padrao: null });
+  });
+
+  it('apagar um cartão passa os Lançamentos e as Faturas dele para o Cartão padrão', async () => {
+    const a = { id: 'a', nome: 'A', banco: 'outro' as const, diaDeFechamento: 1, diaDeVencimento: 10 };
+    const b = { id: 'b', nome: 'B', banco: 'outro' as const, diaDeFechamento: 5, diaDeVencimento: 15 };
+    await salvarCartoes({ cartoes: [a, b], padrao: 'b' });
+    const db = await abrirBanco();
+    await db.put('lancamentos', { id: 'l1', valor: 100, loja: 'X', categoriaId: 'outros', data: '2026-10-10', origem: 'manual', criadoEm: '2026-10-10T10:00:00Z', cartaoId: 'b' });
+    await db.put('faturas', { id: 'b-2026-10-05', cartaoId: 'b', fechamento: '2026-10-05', vencimento: '2026-10-15', linhas: [] });
+
+    expect(await apagarCartao('b')).toEqual({ cartoes: [a], padrao: 'a' });
+    expect((await listarLancamentos())[0]?.cartaoId).toBe('a');
+    expect((await listarFaturas())[0]?.cartaoId).toBe('a');
+    expect(await lerCartoes()).toEqual({ cartoes: [a], padrao: 'a' });
+  });
+
+  it('o último cartão não pode ser apagado', async () => {
+    const a = { id: 'a', nome: 'A', banco: 'outro' as const, diaDeFechamento: 1, diaDeVencimento: 10 };
+    await salvarCartoes({ cartoes: [a], padrao: 'a' });
+    expect(await apagarCartao('a')).toEqual({ cartoes: [a], padrao: 'a' });
   });
 
   it('padrão que não é um dos cartões vira o primeiro', async () => {

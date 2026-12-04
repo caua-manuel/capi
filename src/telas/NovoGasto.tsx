@@ -11,6 +11,7 @@ import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, mesDe, nomeDaLoja, rotuloDaData } from './formato';
 import { tetoDepoisDoGasto, type Plano } from '../motor/plano';
 import { gerarParcelas } from '../motor/parcelas';
+import type { Cartao } from '../dominio/cartao';
 
 export interface PreenchimentoDoGasto {
   texto: string;
@@ -36,9 +37,16 @@ interface Props {
   onFechar: () => void;
   /** Cria a Categoria ali mesmo, sem sair do lançamento, e devolve o id dela. */
   onCriarCategoria: (nome: string, grupo: Grupo) => Promise<string>;
+  /** Os cartões; com mais de um, dá para trocar o cartão do gasto. */
+  cartoes?: readonly Cartao[];
+  /** O cartão que já vem escolhido: o padrão, o do Atalho ou o do gasto em edição. */
+  cartaoInicial?: string | null;
 }
 
-export function NovoGasto({ plano, categorias, todasCategorias = categorias, regras, editando, preenchimento, outrosPendentes = 0, onSalvar, onApagar, onDescartar, onFechar, onCriarCategoria }: Props) {
+export function NovoGasto({ plano, categorias, todasCategorias = categorias, regras, editando, preenchimento, outrosPendentes = 0, onSalvar, onApagar, onDescartar, onFechar, onCriarCategoria, cartoes = [], cartaoInicial = null }: Props) {
+  // Só a escolha da pessoa fica no estado: o cartão inicial pode chegar depois que a folha abriu.
+  const [cartaoEscolhido, setCartao] = useState<string | null>(null);
+  const cartao = cartaoEscolhido ?? cartaoInicial;
   const [criandoCategoria, setCriandoCategoria] = useState(false);
   const discreto = useModoDiscreto();
   const [focado, setFocado] = useState(false);
@@ -96,6 +104,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
       data,
       origem,
       criadoEm: editando?.criadoEm ?? new Date().toISOString(),
+      ...(cartao ? { cartaoId: cartao } : {}),
     };
     const [primeira, ...demais] = gerarParcelas(base, parcelas, () => crypto.randomUUID());
     await concluir(() => onSalvar(primeira!, demais), 'Não consegui salvar o gasto. Tente de novo.');
@@ -196,6 +205,17 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
               }} />
           )}
         </div>
+
+        {cartoes.length > 1 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <span className="rotulo" style={{ padding: '0 4px', fontSize: 13 }}>Cartão</span>
+            <div className="chips" role="group" aria-label="Cartão">
+              {cartoes.map((c) => (
+                <button key={c.id} type="button" className="chip" aria-pressed={c.id === cartao} onClick={() => setCartao(c.id)}>{c.nome}</button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <label className="linha-data">
           <span className="rotulo" style={{ fontSize: 13 }}>Data da compra</span>

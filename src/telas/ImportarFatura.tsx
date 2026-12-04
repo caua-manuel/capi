@@ -10,6 +10,7 @@ import {
 import { lerPaginasDoArquivo } from '../importador/abrirPdf';
 import { NOMES_DOS_BANCOS, conferirTotal, dataCompleta, montarFatura, somaDasLinhas, type Banco, type LinhaLida } from '../importador/generico';
 import { lerFatura, type ResultadoDaLeitura } from '../importador/lerFatura';
+import { cartaoDaFatura, novoCartaoDaFatura, NOVO_CARTAO, type Cartao, type CartoesDoUsuario } from '../dominio/cartao';
 import { valorEmCentavos } from '../leitor/url';
 import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, nomeDaLoja } from './formato';
@@ -23,10 +24,11 @@ interface Props {
   categorias: readonly Categoria[];
   /** Junta a Fatura lida com os Lançamentos e Fixos do aparelho. Não grava nada. */
   prepararRevisao: (fatura: Fatura) => Promise<RevisaoDaImportacao>;
-  /** O cartão da Fatura (por enquanto, o padrão). Entra no código dela, junto do fechamento. */
-  cartaoId?: string | null;
+  /** Os cartões, para escolher o da Fatura. O cartão entra no código dela, junto do fechamento. */
+  cartoes: CartoesDoUsuario;
   /** Grava o que o Usuário confirmou. */
-  onConfirmar: (confirmada: Confirmada) => Promise<void>;
+  /** `cartaoNovo` vem quando a Fatura é de um cartão que ainda não existe: grave-o antes. */
+  onConfirmar: (confirmada: Confirmada, cartaoNovo?: Cartao) => Promise<void>;
 }
 
 /** O que a pessoa confere e corrige antes da Conciliação: banco, datas, total e linhas. */
@@ -38,6 +40,8 @@ interface Conferencia {
   vencimento: string;
   total: string;
   linhas: LinhaLida[];
+  /** Cartão escolhido pela pessoa; nulo segue a sugestão pelo banco. */
+  cartao: string | null;
   /** Linha aberta para corrigir, 'nova' para adicionar, ou nulo. */
   editando: number | 'nova' | null;
 }
@@ -47,7 +51,7 @@ type Estado =
   | { etapa: 'lendo' }
   | { etapa: 'falhou' }
   | { etapa: 'conferir'; conferencia: Conferencia; preparando?: boolean; erroAoPreparar?: boolean }
-  | { etapa: 'revisar'; conferencia: Conferencia; fatura: Fatura; revisao: RevisaoDaImportacao; gravando?: boolean; erroAoGravar?: boolean }
+  | { etapa: 'revisar'; conferencia: Conferencia; fatura: Fatura; cartaoNovo?: Cartao; revisao: RevisaoDaImportacao; gravando?: boolean; erroAoGravar?: boolean }
   | { etapa: 'importada'; novos: number; juntados: number };
 
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -153,12 +157,12 @@ function novaConferencia(resultado: ResultadoDaLeitura): Conferencia {
   const l = resultado.leitura;
   return {
     resultado, banco: l.banco, fechamento: l.fechamento ?? '', vencimento: l.vencimento ?? '',
-    total: l.totalSugerido !== null ? centavosParaTexto(l.totalSugerido) : '', linhas: l.linhas, editando: null,
+    total: l.totalSugerido !== null ? centavosParaTexto(l.totalSugerido) : '', linhas: l.linhas, cartao: null, editando: null,
   };
 }
 
 /** Importação do PDF da Fatura de qualquer banco: Conferir, Revisar e Conciliação antes de gravar. Tela de número: sem Capi. */
-export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRevisao, onConfirmar }: Props) {
+export function ImportarFatura({ idsImportados, categorias, cartoes, prepararRevisao, onConfirmar }: Props) {
   const [estado, setEstado] = useState<Estado>({ etapa: 'escolher' });
   const [escolhas, setEscolhas] = useState<EscolhasDaImportacao>({ categorias: {}, duvidosas: {} });
   const [focoNoTotal, setFocoNoTotal] = useState(false);
@@ -187,6 +191,15 @@ export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRe
     : !conferencia?.bate ? 'A soma ainda não bate'
     : null;
 
+  // O cartão: o escolhido, ou o do banco detectado, ou o padrão; sem cartões, um novo com as datas da Fatura.
+  const cartaoEscolhido = c ? (c.cartao ?? cartaoDaFatura(c.banco, cartoes)) : null;
+  const [idDoNovo] = useState(() => crypto.randomUUID());
+  const cartaoNovo = c ? novoCartaoDaFatura({ banco: c.banco, fechamento: c.fechamento, vencimento: c.vencimento }, cartoes, () => idDoNovo) : null;
+  const unico = cartoes.cartoes.length === 1 ? cartoes.cartoes[0] : undefined;
+  // Com um cartão só, o seletor aparece apenas quando o banco detectado é outro.
+  const mostrarCartao = cartoes.cartoes.length > 1 || (c?.cartao ?? null) !== null
+    || (!!unico && !!c && c.banco !== 'outro' && unico.banco !== 'outro' && unico.banco !== c.banco);
+
   const mudar = (parcial: Partial<Conferencia>) => {
     if (conferindo) setEstado({ ...conferindo, conferencia: { ...conferindo.conferencia, ...parcial }, erroAoPreparar: false });
   };
@@ -194,12 +207,14 @@ export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRe
   async function seguir() {
     if (!conferindo || falta) return;
     const { banco, fechamento, vencimento, linhas } = conferindo.conferencia;
-    const fatura = montarFatura({ banco, cartaoId: cartaoId ?? undefined, fechamento, vencimento, linhas });
+    const novo = cartaoEscolhido === NOVO_CARTAO && cartaoNovo ? cartaoNovo : undefined;
+    const cartaoId = novo?.id ?? cartaoEscolhido ?? undefined;
+    const fatura = montarFatura({ banco, cartaoId, fechamento, vencimento, linhas });
     setEstado({ ...conferindo, preparando: true, erroAoPreparar: false });
     try {
       const revisao = await prepararRevisao(fatura);
       setEscolhas({ categorias: {}, duvidosas: {} });
-      setEstado({ etapa: 'revisar', conferencia: conferindo.conferencia, fatura, revisao });
+      setEstado({ etapa: 'revisar', conferencia: conferindo.conferencia, fatura, cartaoNovo: novo, revisao });
     } catch {
       setEstado({ ...conferindo, preparando: false, erroAoPreparar: true });
     }
@@ -213,7 +228,7 @@ export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRe
     if (!revisar || !confirmacao?.pronto) return;
     setEstado({ ...revisar, gravando: true, erroAoGravar: false });
     try {
-      await onConfirmar(confirmacao);
+      await onConfirmar(confirmacao, revisar.cartaoNovo);
       const novos = confirmacao.lancamentos.filter((l) => l.origem === 'importacao').length;
       setEstado({ etapa: 'importada', novos, juntados: confirmacao.lancamentos.length - novos });
     } catch {
@@ -296,6 +311,19 @@ export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRe
                   {BANCOS.map((b) => <option key={b} value={b}>{NOMES_DOS_BANCOS[b]}</option>)}
                 </select>
               </label>
+              {mostrarCartao ? (
+                <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  Cartão
+                  <select className="seletor" value={cartaoEscolhido ?? NOVO_CARTAO} onChange={(e) => mudar({ cartao: e.target.value })}>
+                    {cartoes.cartoes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+                    {cartaoNovo && <option value={NOVO_CARTAO}>Novo cartão: {cartaoNovo.nome}</option>}
+                  </select>
+                </label>
+              ) : cartaoEscolhido === NOVO_CARTAO && cartaoNovo && c.fechamento && c.vencimento && (
+                <p className="rotulo" style={{ margin: 0 }}>
+                  Vou criar o cartão {cartaoNovo.nome}, que fecha no dia {cartaoNovo.diaDeFechamento} e vence no dia {cartaoNovo.diaDeVencimento}. Dá para mudar em Ajustes.
+                </p>
+              )}
               <label className="linha-data">
                 <span className="rotulo" style={{ fontSize: 13 }}>{c.resultado.leitura.fechamento ? 'Fechamento' : 'Fechamento: não achei no PDF'}</span>
                 <input type="date" value={c.fechamento} onChange={(e) => mudar({ fechamento: e.target.value })} aria-invalid={!c.fechamento} />
