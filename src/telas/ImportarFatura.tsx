@@ -23,6 +23,8 @@ interface Props {
   categorias: readonly Categoria[];
   /** Junta a Fatura lida com os Lançamentos e Fixos do aparelho. Não grava nada. */
   prepararRevisao: (fatura: Fatura) => Promise<RevisaoDaImportacao>;
+  /** O cartão da Fatura (por enquanto, o padrão). Entra no código dela, junto do fechamento. */
+  cartaoId?: string | null;
   /** Grava o que o Usuário confirmou. */
   onConfirmar: (confirmada: Confirmada) => Promise<void>;
 }
@@ -156,7 +158,7 @@ function novaConferencia(resultado: ResultadoDaLeitura): Conferencia {
 }
 
 /** Importação do PDF da Fatura de qualquer banco: Conferir, Revisar e Conciliação antes de gravar. Tela de número: sem Capi. */
-export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onConfirmar }: Props) {
+export function ImportarFatura({ idsImportados, categorias, cartaoId, prepararRevisao, onConfirmar }: Props) {
   const [estado, setEstado] = useState<Estado>({ etapa: 'escolher' });
   const [escolhas, setEscolhas] = useState<EscolhasDaImportacao>({ categorias: {}, duvidosas: {} });
   const [focoNoTotal, setFocoNoTotal] = useState(false);
@@ -192,7 +194,7 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
   async function seguir() {
     if (!conferindo || falta) return;
     const { banco, fechamento, vencimento, linhas } = conferindo.conferencia;
-    const fatura = montarFatura({ banco, fechamento, vencimento, linhas });
+    const fatura = montarFatura({ banco, cartaoId: cartaoId ?? undefined, fechamento, vencimento, linhas });
     setEstado({ ...conferindo, preparando: true, erroAoPreparar: false });
     try {
       const revisao = await prepararRevisao(fatura);

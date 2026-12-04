@@ -41,7 +41,10 @@ import { analisarGastos } from './motor/analise';
 import { Fatura as TelaFatura } from './telas/Fatura';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
-import { ciclosDosLancamentos, type Cartao } from './motor/previsao';
+import { ciclosDosLancamentos } from './motor/previsao';
+import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, type CartoesDoUsuario, type DatasDoCartao } from './dominio/cartao';
+import { lerCartoes, salvarCartoes } from './repositorio/cartoes';
+import { casarCartao } from './leitor/cartao';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
@@ -84,6 +87,11 @@ function folhaDaUrl(): Folha {
   // O valor vai na frente para o Leitor não confundir números do nome da Loja ("99 Food") com o valor.
   const texto = [entrada.valor !== null ? centavosParaTexto(entrada.valor) : '', entrada.loja].filter(Boolean).join(' ');
   return { tipo: 'novo', preenchimento: { texto, origem: entrada.origem } };
+}
+
+/** O cartão de um gasto do Atalho: o que casar com o nome mandado, ou o padrão. */
+function cartaoDoPendente(p: PendenteDoAtalho, c: CartoesDoUsuario): string | null {
+  return casarCartao(p.cartao, c.cartoes) ?? c.padrao;
 }
 
 export function App() {
@@ -173,7 +181,9 @@ export function App() {
   const [fixos, setFixos] = useState<Fixo[]>([]);
   const [metas, setMetas] = useState<Meta[]>([]);
   const [faturas, setFaturas] = useState<Fatura[]>([]);
-  const [cartao, setCartao] = useState<Cartao | undefined>();
+  const [cartoes, setCartoes] = useState<CartoesDoUsuario>({ cartoes: [], padrao: null });
+  // O cartão padrão: o que a Fatura mostra e edita até a tela dos vários cartões.
+  const cartao = cartoes.cartoes.find((c) => c.id === cartoes.padrao);
   const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
   const [preferenciasPush, setPreferenciasPush] = useState<PreferenciasDeAvisosPush | null>(null);
   function mudarPreferenciasPush(tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) {
@@ -204,7 +214,7 @@ export function App() {
 
   const recarregar = useCallback(async () => {
     const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push] = await Promise.all([
-      listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerAjuste<Cartao>('cartao'),
+      listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
       lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
     ]);
@@ -218,7 +228,7 @@ export function App() {
     setRecentes(rec);
     setMetas(mt);
     setFaturas(ft);
-    setCartao(ct);
+    setCartoes(ct);
     // Quem respondeu o Onboarding antes dos Fixos existirem ganha os Fixos dele cadastrados.
     if (o && fx.length === 0) {
       const criados = sincronizarFixosDoOnboarding([], o, mesDe(o.respondidoEm));
@@ -237,7 +247,9 @@ export function App() {
   const leituraDaFila = useRef(0);
   const relerPendentes = useCallback(async (salvarAutomaticamente = false) => {
     const leitura = ++leituraDaFila.current;
-    const salvos = salvarAutomaticamente ? await salvarLojasConhecidas(hoje()).catch(() => []) : [];
+    const salvos = salvarAutomaticamente
+      ? await lerCartoes().then((c) => salvarLojasConhecidas(hoje(), (p) => cartaoDoPendente(p, c))).catch(() => [])
+      : [];
     const fila = await listarPendentesDoAtalho();
     if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
     if (salvos.length) {
@@ -312,30 +324,32 @@ export function App() {
   }, [rota, cartao, recentes]);
 
   const ciclosDaFatura = useMemo(() => (
-    cartao && Array.isArray(historicoDaFatura) ? ciclosDosLancamentos(hoje(), cartao, historicoDaFatura) : null
-  ), [cartao, historicoDaFatura]);
+    cartao && Array.isArray(historicoDaFatura)
+      ? ciclosDosLancamentos(hoje(), cartao, historicoDaFatura.filter((l) => cartaoDe(l.cartaoId, cartoes) === cartao.id))
+      : null
+  ), [cartao, cartoes, historicoDaFatura]);
 
   const entradaDoMotor = useMemo<EntradaDoMotor | null>(() => {
     if (!onboarding) return null;
     return {
       hoje: dataDeHoje, onboarding, fixos,
-      categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartao, avisosMostrados, ultimaAbertura, ajustesDoPlano,
+      categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, ajustesDoPlano,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartao, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
-    preferencias: preferenciasPush, discreto, tetos: saida?.plano.tetos, previsao: saida?.previsao ?? null,
+    preferencias: preferenciasPush, discreto, tetos: saida?.plano.tetos, previsoes: saida?.previsoes ?? [],
     lancamentos: recentes, categorias: todas,
   });
 
   const calendario = useMemo(() => {
     if (!onboarding || !saida) return null;
     return montarCalendario({
-      hoje: hoje(), fixos, recorrentes: saida.recorrentes, lancamentos: recentes, faturas, cartao, anuais: onboarding.anuais, respondidoEm: onboarding.respondidoEm,
+      hoje: hoje(), fixos, recorrentes: saida.recorrentes, lancamentos: recentes, faturas, cartoes, anuais: onboarding.anuais, respondidoEm: onboarding.respondidoEm,
       salario: onboarding.diaDoSalario ? { dia: onboarding.diaDoSalario, valor: onboarding.renda.valor } : undefined,
     });
-  }, [onboarding, saida, fixos, faturas, cartao, recentes]);
+  }, [onboarding, saida, fixos, faturas, cartoes, recentes]);
 
   // Capi do dia: o Motor escolhe e a escolha fica fixa até o dia seguinte (no máximo uma mudança por dia).
   const [capiSalva, setCapiSalva] = useState<{ data: string; capi: CapiDoDia } | null | undefined>(undefined);
@@ -440,6 +454,15 @@ export function App() {
     return categoria.id;
   }
 
+  /** Muda as datas do cartão padrão; sem cartão, cria o Principal. */
+  async function salvarDatasDoPadrao(datas: DatasDoCartao) {
+    const novos: CartoesDoUsuario = cartao
+      ? { ...cartoes, cartoes: cartoes.cartoes.map((c) => (c.id === cartao.id ? { ...c, ...datas } : c)) }
+      : { cartoes: [...cartoes.cartoes, cartaoPrincipal(datas)], padrao: ID_DO_CARTAO_PRINCIPAL };
+    setCartoes(novos);
+    await salvarCartoes(novos);
+  }
+
   async function renomearCategoria(categoria: Categoria, nome: string, grupo: Grupo) {
     await salvarCategoriaPropria({ ...categoria, nome, grupo });
     await recarregar();
@@ -458,7 +481,12 @@ export function App() {
 
   useEffect(() => { void recarregar(); }, [recarregar]);
 
-  async function salvar(lancamento: Lancamento, demais: Lancamento[] = []) {
+  async function salvar(gasto: Lancamento, outrasParcelas: Lancamento[] = []) {
+    // Sem cartão escolhido: o do Atalho, se casar, ou o padrão.
+    const cartaoId = gasto.cartaoId ?? (pendenteAberto ? cartaoDoPendente(pendenteAberto, cartoes) : cartoes.padrao);
+    const noCartao = (l: Lancamento): Lancamento => (cartaoId && !l.cartaoId ? { ...l, cartaoId } : l);
+    const lancamento = noCartao(gasto);
+    const demais = outrasParcelas.map(noCartao);
     if (pendenteAberto) {
       await salvarPendenteComoLancamento(pendenteAberto.id, lancamento, demais);
       await relerPendentes();
@@ -576,16 +604,16 @@ export function App() {
       )}
       {rota === 'fatura' && (
         <TelaFatura previsao={saida?.previsao ?? null} evolucao={saida?.evolucao ?? null} cartao={cartao} categorias={todas}
-          onSalvarCartao={(c) => { setCartao(c); void gravarAjuste('cartao', c); }} />
+          onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} />
       )}
       {rota === 'importar-fatura' && (
-        <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis}
+        <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis} cartaoId={cartoes.padrao}
           prepararRevisao={async (fatura) => {
             // Folga: 3 dias depois (a Conciliação aceita até 3 dias) e 90 antes (a compra original de um estorno).
             const { de, ate } = periodoDaFatura(fatura.fechamento);
             const [lancamentosDoCiclo, regrasAtuais] = await Promise.all([listarLancamentosEntre(somarDias(de, -DIAS_DO_ESTORNO), somarDias(ate, 3)), lerRegras()]);
             return prepararImportacao({
-              fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(),
+              fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(), cartaoPadrao: cartoes.padrao,
               sugerirCategoria: (loja) => sugerirCategoria(loja, visiveis, regrasAtuais),
             });
           }}

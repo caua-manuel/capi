@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
-import type { Cartao, PrevisaoDeFatura } from '../motor/previsao';
+import type { DatasDoCartao, PrevisaoDeFatura } from '../motor/previsao';
 import { Valor } from './discreto';
 import { nomeDaLoja, nomeDoMes } from './formato';
 import { navegar } from './rotas';
@@ -13,14 +13,14 @@ interface Props {
   previsao: PrevisaoDeFatura | null;
   /** Últimos 6 meses por Grupo; nulo antes do Onboarding. */
   evolucao?: EvolucaoDaFatura | null;
-  cartao: Cartao | undefined;
+  cartao: DatasDoCartao | undefined;
   categorias: readonly Categoria[];
-  onSalvarCartao: (cartao: Cartao) => void;
+  onSalvarCartao: (cartao: DatasDoCartao) => void;
 }
 
 const dia = (v: string) => Math.min(31, Math.max(1, Number(v) || 1));
 
-function FormCartao({ inicial, onSalvar }: { inicial?: Cartao; onSalvar: (c: Cartao) => void }) {
+function FormCartao({ inicial, onSalvar }: { inicial?: DatasDoCartao; onSalvar: (c: DatasDoCartao) => void }) {
   const [fechamento, setFechamento] = useState(inicial?.diaDeFechamento ?? 5);
   const [vencimento, setVencimento] = useState(inicial?.diaDeVencimento ?? 15);
   return (

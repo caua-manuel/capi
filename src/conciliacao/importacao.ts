@@ -33,6 +33,8 @@ export interface EntradaDaImportacao {
   sugerirCategoria: (loja: string) => string | null;
   /** Momento da Importação, ISO. */
   agora: string;
+  /** Cartão padrão: Lançamentos sem cartão são dele, e os Fixos no cartão também. */
+  cartaoPadrao?: string | null;
 }
 
 export type ItemDaImportacao =
@@ -113,10 +115,16 @@ function itemDoEstorno(linha: LinhaDeFatura, e: EntradaDaImportacao): ItemDaImpo
   return { tipo: 'estorno', linha, lancamento: { ...credito, categoriaId: original.categoriaId ?? ID_OUTROS }, original };
 }
 
-export function prepararImportacao(e: EntradaDaImportacao): RevisaoDaImportacao {
+export function prepararImportacao(entrada: EntradaDaImportacao): RevisaoDaImportacao {
+  // Com cartão na Fatura, só conta o que é desse cartão: a compra de um cartão não casa com a Fatura de outro.
+  const cartaoId = entrada.fatura.cartaoId;
+  const doCartao = (id: string | undefined) => !cartaoId || (id ?? entrada.cartaoPadrao ?? cartaoId) === cartaoId;
+  const e: EntradaDaImportacao = { ...entrada, lancamentos: entrada.lancamentos.filter((l) => doCartao(l.cartaoId)) };
   const periodo = periodoDaFatura(e.fatura.fechamento);
   const meses = [...new Set([mesDaData(periodo.de), mesDaData(periodo.ate)])];
-  const fixosNoCartao = meses.flatMap((mes) => fixosDoMes(e.fixos, mes)).filter((f) => f.forma === 'cartao');
+  const fixosNoCartao = doCartao(undefined)
+    ? meses.flatMap((mes) => fixosDoMes(e.fixos, mes)).filter((f) => f.forma === 'cartao')
+    : [];
   const r = conciliar({ linhas: e.fatura.linhas, lancamentos: e.lancamentos, fixosNoCartao, periodo, sugerirCategoria: e.sugerirCategoria, agora: e.agora });
 
   const porId = new Map(e.lancamentos.map((l) => [l.id, l]));
@@ -225,5 +233,7 @@ export function confirmarImportacao(r: RevisaoDaImportacao, escolhas: EscolhasDa
       return categoriaId ? { ...l, categoriaId } : l;
     }),
   };
-  return { pronto: true, fatura, lancamentos, regras };
+  // Tudo o que entra por esta Fatura fica no cartão dela.
+  const cartaoId = r.fatura.cartaoId;
+  return { pronto: true, fatura, lancamentos: cartaoId ? lancamentos.map((l) => ({ ...l, cartaoId })) : lancamentos, regras };
 }

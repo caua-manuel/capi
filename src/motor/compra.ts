@@ -18,8 +18,8 @@ export interface RespostaDaCompra {
   /** Nulo quando a Categoria não tem Teto neste mês. */
   teto: { restanteAntes: Centavos; restanteDepois: Centavos; cabe: boolean } | null;
   limite: { aindaAntes: Centavos; aindaDepois: Centavos; cabe: boolean };
-  /** Nulo sem as datas do cartão. */
-  previsao: { antes: Centavos; depois: Centavos } | null;
+  /** A Fatura do cartão padrão, onde a compra entra. Nulo sem cartão. */
+  previsao: { cartao: string; antes: Centavos; depois: Centavos } | null;
   metas: { id: string; nome: string; dataAntes: string | null; dataDepois: string | null; mesesDeAtraso: number | null }[];
   veredito: Veredito;
 }
@@ -52,7 +52,10 @@ export function avaliarCompra(entrada: EntradaDoMotor, compra: Compra): Resposta
   const limite = { aindaAntes, aindaDepois: aindaAntes - primeira, cabe: primeira <= aindaAntes };
   // Pix não passa pelo cartão: não mexe na Fatura.
   const noCartao = compra.categoriaId !== 'pix-pessoas';
-  const previsao = antes.previsao ? { antes: antes.previsao.total, depois: antes.previsao.total + (noCartao ? primeira : 0) } : null;
+  const doPadrao = antes.previsoes.find((p) => p.cartaoId === entrada.cartoes?.padrao);
+  const previsao = doPadrao
+    ? { cartao: doPadrao.nome, antes: doPadrao.previsao.total, depois: doPadrao.previsao.total + (noCartao ? primeira : 0) }
+    : null;
 
   const metas = antes.metas.escada.map((m) => {
     const d = depois.metas.escada.find((x) => x.id === m.id);

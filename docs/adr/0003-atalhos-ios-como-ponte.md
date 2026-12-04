@@ -7,3 +7,7 @@ A automação de Transação envia o valor e a Loja à ponte do ADR 0002. O push
 O guia em Ajustes orienta novas automações a usar a ação Obter Conteúdo do URL com `POST /pagamento`. Os Atalhos existentes podem continuar usando a URL de entrada. Os parâmetros `valor`, `loja` e `origem` formam um contrato público e seguem compatíveis.
 
 Se a Loja já tiver uma Regra de estabelecimento, o Capi instalado pode salvar o Pendente automaticamente ao abrir. A opção fica em Ajustes e o aviso oferece Desfazer. Os demais Pendentes continuam na fila para revisão.
+
+## Campo opcional `cartao` (vários cartões, #112)
+
+O corpo do `POST /pagamento` aceita um terceiro campo, opcional: `cartao`, com a variável **Cartão ou Tíquete** da Transação. O Worker o guarda junto do Pendente (texto de até 60 caracteres; se vier inválido, o pagamento entra sem ele, sem ser recusado). O Capi instalado casa esse nome com um dos cartões do aparelho, nesta ordem: mesmo nome, um nome contido no outro (palavras inteiras), mesmos 4 últimos dígitos e mesmo banco. Empate ou nenhum casamento leva o gasto ao **Cartão padrão**. Atalhos sem o campo continuam funcionando e também usam o padrão. A URL de entrada não muda: `valor`, `loja` e `origem` seguem como estão, e o gasto lançado por ela vai para o padrão.

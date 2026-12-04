@@ -1,3 +1,4 @@
+import { comCartao as comCartaoPrincipal } from './teste/pessoas';
 import { describe, expect, it } from 'vitest';
 import type { Lancamento } from '../dominio/lancamento';
 import type { Meta } from '../dominio/meta';
@@ -57,9 +58,9 @@ describe('Posso comprar? parcelado', () => {
 
 describe('Impacto na Previsão de fatura e nas Metas', () => {
   it('mostra quanto muda a Previsão de fatura', () => {
-    const comCartao = { ...comTetos, cartao: { diaDeFechamento: 5, diaDeVencimento: 15 } };
+    const comCartao = { ...comTetos, cartoes: comCartaoPrincipal({ diaDeFechamento: 5, diaDeVencimento: 15 }) };
     const r = avaliarCompra(comCartao, { preco: 120000, parcelas: 12, categoriaId: 'compras-online' });
-    expect(r.previsao).toEqual({ antes: 0, depois: 10000 });
+    expect(r.previsao).toEqual({ cartao: 'Principal', antes: 0, depois: 10000 });
   });
 
   it('sem cartão configurado não há impacto na Previsão', () => {

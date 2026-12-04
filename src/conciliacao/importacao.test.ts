@@ -168,3 +168,36 @@ describe('Importação com Conciliação', () => {
     expect(r.semPar.map((l) => l.id)).toEqual(['m9']);
   });
 });
+
+describe('Importação com vários cartões', () => {
+  const doNubank = (linhas: LinhaDeFatura[]): Fatura => ({ ...fatura(linhas), id: 'nubank-2026-11-05', cartaoId: 'nubank' });
+
+  it('Lançamento de outro cartão não casa com a linha desta Fatura', () => {
+    const r = prepararImportacao(base({
+      cartaoPadrao: 'principal',
+      fatura: doNubank([linha('l1', '2026-10-21', 'IFOOD *LANCHES', 4250)]),
+      lancamentos: [lancamento('a1', '2026-10-21', 'iFood', 4250, { origem: 'applepay', cartaoId: 'principal' })],
+    }));
+    expect(r.itens.map((i) => i.tipo)).toEqual(['novo']);
+    expect(r.semPar).toEqual([]);
+  });
+
+  it('Lançamento do mesmo cartão casa, e tudo o que entra fica no cartão da Fatura', () => {
+    const r = prepararImportacao(base({
+      cartaoPadrao: 'principal',
+      fatura: doNubank([linha('l1', '2026-10-21', 'IFOOD *LANCHES', 4250), linha('l2', '2026-10-22', 'MERCADO CENTRAL', 3000)]),
+      lancamentos: [lancamento('a1', '2026-10-21', 'iFood', 4250, { origem: 'applepay', cartaoId: 'nubank' })],
+    }));
+    expect(r.itens.map((i) => i.tipo)).toEqual(['ja-lancado', 'novo']);
+    const c = confirmarImportacao(r, { categorias: {}, duvidosas: {} });
+    expect(c.pronto && c.lancamentos.map((l) => l.cartaoId)).toEqual(['nubank', 'nubank']);
+  });
+
+  it('Fixo no cartão só casa com a Fatura do cartão padrão', () => {
+    const linhas = [linha('l1', '2026-10-20', 'SMARTFIT', 9990)];
+    const naoPadrao = prepararImportacao(base({ cartaoPadrao: 'principal', fixos: [academia], fatura: doNubank(linhas) }));
+    expect(naoPadrao.itens.map((i) => i.tipo)).toEqual(['novo']);
+    const padrao = prepararImportacao(base({ cartaoPadrao: 'nubank', fixos: [academia], fatura: doNubank(linhas) }));
+    expect(padrao.itens.map((i) => i.tipo)).toEqual(['ja-lancado']);
+  });
+});

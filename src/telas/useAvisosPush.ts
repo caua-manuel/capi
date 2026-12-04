@@ -4,7 +4,7 @@ import type { Lancamento } from '../dominio/lancamento';
 import { enviarAgendaDeAvisos, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from '../leitor/pushDoAtalho';
 import { avisosParaAgendar, type PreferenciasDeAvisosPush } from '../motor/avisosPush';
 import type { TetoDaCategoria } from '../motor/plano';
-import type { PrevisaoDeFatura } from '../motor/previsao';
+import type { PrevisaoDoCartao } from '../motor/previsao';
 import { formatarReais, hoje } from './formato';
 import { VALOR_ESCONDIDO } from './discreto';
 
@@ -17,7 +17,7 @@ interface Entrada {
   preferencias: PreferenciasDeAvisosPush | null;
   discreto: boolean | null;
   tetos?: readonly TetoDaCategoria[];
-  previsao: PrevisaoDeFatura | null;
+  previsoes: readonly PrevisaoDoCartao[];
   lancamentos: readonly Lancamento[];
   categorias: readonly Categoria[];
 }
@@ -27,7 +27,7 @@ function historicoLocal(): Map<string, number> {
   catch { return new Map(); }
 }
 
-export function useAvisosPush({ ativo, preferencias, discreto, tetos, previsao, lancamentos, categorias }: Entrada) {
+export function useAvisosPush({ ativo, preferencias, discreto, tetos, previsoes, lancamentos, categorias }: Entrada) {
   const [erro, setErro] = useState(false);
   const confirmada = useRef<{ codigo: string; pedido: string } | null>(null);
   const fila = useRef<Promise<void>>(Promise.resolve());
@@ -53,12 +53,12 @@ export function useAvisosPush({ ativo, preferencias, discreto, tetos, previsao, 
 
       const nome = (id: string) => (categorias.find((c) => c.id === id)?.nome ?? 'Outros').slice(0, 80);
       const valor = (centavos: number) => discreto ? VALOR_ESCONDIDO : formatarReais(centavos);
-      const candidatos = avisosParaAgendar({ hoje: hoje(), hora, preferencias: escolhas, tetos: tetos ?? [], previsao, lancamentos });
+      const candidatos = avisosParaAgendar({ hoje: hoje(), hora, preferencias: escolhas, tetos: tetos ?? [], previsoes, lancamentos });
       const agenda = candidatos.filter(({ id }) => !enviados.has(id)).map((aviso) => {
         const previsto = new Date(`${aviso.data}T${aviso.hora}:00`).getTime();
         const horario = historico.get(aviso.id) ?? Math.max(previsto, agora + 20_000);
         const texto = aviso.tipo === 'teto' ? `${nome(aviso.categoriaId)} em ${aviso.percentual}% do Teto.`
-          : aviso.tipo === 'fatura' ? `Fatura fecha em 3 dias: ${valor(aviso.total)}`
+          : aviso.tipo === 'fatura' ? `Fatura${aviso.cartao ? ` do cartão ${aviso.cartao.slice(0, 40)}` : ''} fecha em 3 dias: ${valor(aviso.total)}`
           : `Semana: ${valor(aviso.total)}${aviso.maiorCategoriaId ? `, maior gasto: ${nome(aviso.maiorCategoriaId)}` : ''}`;
         return { id: aviso.id, horario, texto };
       }).filter(({ horario }) => horario >= agora && horario < agora + 7 * DIA)
@@ -91,7 +91,7 @@ export function useAvisosPush({ ativo, preferencias, discreto, tetos, previsao, 
       window.removeEventListener('online', atualizar);
       document.removeEventListener('visibilitychange', atualizar);
     };
-  }, [ativo, preferencias, discreto, tetos, previsao, lancamentos, categorias]);
+  }, [ativo, preferencias, discreto, tetos, previsoes, lancamentos, categorias]);
 
   return erro;
 }
