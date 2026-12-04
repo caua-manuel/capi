@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { lerFaturaGenerica, montarFatura, somaDasLinhas, type LeituraGenerica } from './generico';
+import { conferirTotal, lerFaturaGenerica, montarFatura, somaDasLinhas, type LeituraGenerica } from './generico';
 import { extrairPaginas } from './pdf';
 import { creditoNoFim, duasColunas, internacional, mesPorExtenso, semDatasNemTotal, umaColuna } from './teste/layoutsFicticios';
 
@@ -108,5 +108,25 @@ describe('Leitor genérico de Fatura em PDF', () => {
     const b = fatura(await ler(creditoNoFim()));
     expect(a.linhas.map((l) => l.id)).toEqual(b.linhas.map((l) => l.id));
     expect(new Set(a.linhas.map((l) => l.id)).size).toBe(a.linhas.length);
+  });
+});
+
+describe('Conferência do total', () => {
+  const linhas = [
+    { valor: 10000, tipo: 'compra' as const },
+    { valor: 2000, tipo: 'estorno' as const },
+    { valor: 350, tipo: 'iof' as const },
+  ];
+
+  it('bate quando a soma das linhas, com o estorno descontado, é o total confirmado', () => {
+    expect(conferirTotal(linhas, 8350)).toEqual({ soma: 8350, diferenca: 0, bate: true });
+  });
+
+  it('mostra quanto falta quando o total impresso é maior que a soma', () => {
+    expect(conferirTotal(linhas, 9000)).toEqual({ soma: 8350, diferenca: 650, bate: false });
+  });
+
+  it('mostra quanto sobra quando a soma passa do total impresso', () => {
+    expect(conferirTotal(linhas, 8000)).toMatchObject({ diferenca: -350, bate: false });
   });
 });

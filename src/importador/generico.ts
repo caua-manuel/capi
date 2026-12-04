@@ -147,7 +147,7 @@ export function montarFatura(e: { banco: Banco; fechamento: string; vencimento: 
  * Sem ano no PDF, vale o do fechamento, a não ser que a data fique bem depois dele: aí a
  * compra foi no ano anterior (dezembro numa Fatura que fecha em janeiro).
  */
-function dataCompleta(l: Pick<LinhaLida, 'dia' | 'mes' | 'ano'>, fechamento: string): string {
+export function dataCompleta(l: Pick<LinhaLida, 'dia' | 'mes' | 'ano'>, fechamento: string): string {
   const dd = String(l.dia).padStart(2, '0');
   const mm = String(l.mes).padStart(2, '0');
   if (l.ano) return `${l.ano}-${mm}-${dd}`;
@@ -390,4 +390,17 @@ function juntar(itens: readonly ItemDeTexto[]): string {
     fim = item.x + item.largura;
   }
   return texto.replace(/\s+/g, ' ').trim();
+}
+
+export interface ConferenciaDoTotal {
+  soma: Centavos;
+  /** Total impresso menos a soma: positivo quando falta linha, negativo quando sobra. */
+  diferenca: Centavos;
+  bate: boolean;
+}
+
+/** Compara a soma das linhas com o total que a pessoa confirmou. A Importação só segue quando bate. */
+export function conferirTotal(linhas: readonly Pick<LinhaLida, 'valor' | 'tipo'>[], total: Centavos): ConferenciaDoTotal {
+  const soma = somaDasLinhas(linhas);
+  return { soma, diferenca: total - soma, bate: soma === total };
 }
