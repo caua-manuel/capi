@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
-import type { Fatura, LinhaDeFatura } from '../dominio/fatura';
+import type { Fatura, LinhaDeFatura, TipoDeLinha } from '../dominio/fatura';
 import type { Lancamento } from '../dominio/lancamento';
 import {
   confirmarImportacao, type ConfirmacaoDaImportacao, type EscolhasDaImportacao, type ItemDaImportacao, type RevisaoDaImportacao,
 } from '../conciliacao/importacao';
 import { lerPaginasDoArquivo } from '../importador/abrirPdf';
-import { lerFaturaPicPay, type ErroDeLeitura, type LeituraDaFatura } from '../importador/picpayPdf';
-import { Valor } from './discreto';
-import { nomeDaLoja } from './formato';
+import { NOMES_DOS_BANCOS, conferirTotal, dataCompleta, montarFatura, somaDasLinhas, type Banco, type LinhaLida } from '../importador/generico';
+import { lerFatura, type ResultadoDaLeitura } from '../importador/lerFatura';
+import { valorEmCentavos } from '../leitor/url';
+import { Valor, useModoDiscreto } from './discreto';
+import { centavosParaTexto, hoje, nomeDaLoja } from './formato';
 import { navegar } from './rotas';
 
 type Confirmada = Extract<ConfirmacaoDaImportacao, { pronto: true }>;
@@ -25,30 +27,37 @@ interface Props {
   onConfirmar: (confirmada: Confirmada) => Promise<void>;
 }
 
+/** O que a pessoa confere e corrige antes da Conciliação: banco, datas, total e linhas. */
+interface Conferencia {
+  resultado: ResultadoDaLeitura;
+  banco: Banco;
+  /** AAAA-MM-DD, ou vazio quando o PDF não trouxe e a pessoa ainda não escolheu. */
+  fechamento: string;
+  vencimento: string;
+  total: string;
+  linhas: LinhaLida[];
+  /** Linha aberta para corrigir, 'nova' para adicionar, ou nulo. */
+  editando: number | 'nova' | null;
+}
+
 type Estado =
   | { etapa: 'escolher' }
   | { etapa: 'lendo' }
   | { etapa: 'falhou' }
-  | { etapa: 'revisar'; leitura: LeituraDaFatura; revisao: RevisaoDaImportacao | null; gravando?: boolean; erroAoGravar?: boolean }
+  | { etapa: 'conferir'; conferencia: Conferencia; preparando?: boolean; erroAoPreparar?: boolean }
+  | { etapa: 'revisar'; conferencia: Conferencia; fatura: Fatura; revisao: RevisaoDaImportacao; gravando?: boolean; erroAoGravar?: boolean }
   | { etapa: 'importada'; novos: number; juntados: number };
 
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const dataLonga = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const ORIGEM: Record<Lancamento['origem'], string> = { manual: 'lançado à mão', applepay: 'Apple Pay', importacao: 'importação' };
+const TIPOS: { tipo: TipoDeLinha; nome: string }[] = [
+  { tipo: 'compra', nome: 'Compra' }, { tipo: 'estorno', nome: 'Estorno ou crédito' }, { tipo: 'iof', nome: 'IOF' }, { tipo: 'encargo', nome: 'Encargo' },
+];
+const BANCOS = Object.keys(NOMES_DOS_BANCOS) as Banco[];
 
-function MensagemDeErro({ erro }: { erro: ErroDeLeitura }) {
-  switch (erro.tipo) {
-    case 'sem-fechamento': return <>Não achei a data de fechamento. Confira se o PDF é a fatura do PicPay.</>;
-    case 'sem-lancamentos': return <>Não achei nenhum lançamento no PDF.</>;
-    case 'sem-total': return <>Não achei o Total geral dos lançamentos.</>;
-    case 'linha-nao-reconhecida': return <>Não entendi a linha “{erro.texto}”.</>;
-    case 'subtotal': return <>{erro.secao}: somei <Valor centavos={erro.lido} />, mas o subtotal impresso é <Valor centavos={erro.impresso} />.</>;
-    case 'total': return <>Somei <Valor centavos={erro.lido} />, mas o Total geral impresso é <Valor centavos={erro.impresso} />.</>;
-  }
-}
-
-function detalheDaLinha(l: LinhaDeFatura): string {
-  const partes = [dataCurta(l.data)];
+function detalhes(l: Pick<LinhaDeFatura, 'parcela' | 'tipo' | 'emDolar'>, data: string): string {
+  const partes = [data];
   if (l.parcela) partes.push(`Parcela ${l.parcela.atual}/${l.parcela.total}`);
   if (l.tipo === 'iof') partes.push('IOF');
   if (l.tipo === 'estorno') partes.push('Estorno');
@@ -57,44 +66,144 @@ function detalheDaLinha(l: LinhaDeFatura): string {
   return partes.join(' · ');
 }
 
+/** A data da linha, AAAA-MM-DD; vazia quando falta o ano e ainda não há fechamento. */
+function dataDaLinhaLida(l: LinhaLida, fechamento: string): string {
+  if (l.ano) return dataCompleta(l, '');
+  return fechamento ? dataCompleta(l, fechamento) : '';
+}
+
+const diaEMes = (l: LinhaLida) => `${String(l.dia).padStart(2, '0')}/${String(l.mes).padStart(2, '0')}`;
+
+function ValorDaLinha({ tipo, valor }: { tipo: TipoDeLinha; valor: number }) {
+  return (
+    <span className="item-valor num" style={tipo === 'estorno' ? { color: 'var(--ok)' } : undefined}>
+      {tipo === 'estorno' && '− '}<Valor centavos={valor} />
+    </span>
+  );
+}
+
 function Linha({ linha, extra, children }: { linha: LinhaDeFatura; extra?: string; children?: React.ReactNode }) {
   return (
     <li className="linha-form" style={{ padding: '10px 0', gap: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
         <span className="item-texto">
           <span className="item-loja">{nomeDaLoja(linha.loja)}</span>
-          <span className="rotulo">{detalheDaLinha(linha)}{extra ? ` · ${extra}` : ''}</span>
+          <span className="rotulo">{detalhes(linha, dataCurta(linha.data))}{extra ? ` · ${extra}` : ''}</span>
         </span>
-        <span className="item-valor num" style={linha.tipo === 'estorno' ? { color: 'var(--ok)' } : undefined}>
-          {linha.tipo === 'estorno' && '− '}<Valor centavos={linha.valor} />
-        </span>
+        <ValorDaLinha tipo={linha.tipo} valor={linha.valor} />
       </div>
       {children}
     </li>
   );
 }
 
-/** Importação do PDF da Fatura do PicPay, com Revisar e Conciliação antes de gravar. Tela de número: sem Capi. */
+/** Corrige uma linha lida ou adiciona uma que faltou. */
+function FormDaLinha({ inicial, dataInicial, onSalvar, onCancelar }: {
+  inicial: LinhaLida | null; dataInicial: string; onSalvar: (l: LinhaLida) => void; onCancelar: () => void;
+}) {
+  const [data, setData] = useState(dataInicial);
+  const [loja, setLoja] = useState(inicial?.loja ?? '');
+  const [valor, setValor] = useState(inicial ? centavosParaTexto(inicial.valor) : '');
+  const [tipo, setTipo] = useState<TipoDeLinha>(inicial?.tipo ?? 'compra');
+  const centavos = valorEmCentavos(valor);
+  const pode = /^\d{4}-\d{2}-\d{2}$/.test(data) && loja.trim() !== '' && centavos !== null;
+
+  function salvar() {
+    if (!pode || centavos === null) return;
+    const linha: LinhaLida = {
+      dia: Number(data.slice(8, 10)), mes: Number(data.slice(5, 7)), ano: Number(data.slice(0, 4)),
+      loja: loja.replace(/\s+/g, ' ').trim(), valor: centavos, tipo,
+    };
+    if (inicial?.parcela) linha.parcela = inicial.parcela;
+    if (inicial?.emDolar) linha.emDolar = true;
+    onSalvar(linha);
+  }
+
+  return (
+    <div className="linha-form" style={{ gap: 10, padding: '4px 0 8px' }}>
+      <label className="linha-form rotulo">
+        Loja
+        <span className="campo"><input value={loja} onChange={(e) => setLoja(e.target.value)} placeholder="Nome na fatura" autoComplete="off" /></span>
+      </label>
+      <label className="linha-form rotulo">
+        Valor em reais
+        <span className="campo"><input value={valor} onChange={(e) => setValor(e.target.value)} placeholder="0,00" inputMode="decimal" autoComplete="off" /></span>
+      </label>
+      <label className="linha-data">
+        <span className="rotulo" style={{ fontSize: 13 }}>Data da compra</span>
+        <input type="date" value={data} onChange={(e) => setData(e.target.value)} />
+      </label>
+      <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+        Tipo
+        <select className="seletor" value={tipo} onChange={(e) => setTipo(e.target.value as TipoDeLinha)}>
+          {TIPOS.map((t) => <option key={t.tipo} value={t.tipo}>{t.nome}</option>)}
+        </select>
+      </label>
+      <div className="chips">
+        <button type="button" className="chip" aria-pressed disabled={!pode} onClick={salvar}>{inicial ? 'Salvar linha' : 'Adicionar linha'}</button>
+        <button type="button" className="chip" onClick={onCancelar}>Cancelar</button>
+      </div>
+    </div>
+  );
+}
+
+function novaConferencia(resultado: ResultadoDaLeitura): Conferencia {
+  const l = resultado.leitura;
+  return {
+    resultado, banco: l.banco, fechamento: l.fechamento ?? '', vencimento: l.vencimento ?? '',
+    total: l.totalSugerido !== null ? centavosParaTexto(l.totalSugerido) : '', linhas: l.linhas, editando: null,
+  };
+}
+
+/** Importação do PDF da Fatura de qualquer banco: Conferir, Revisar e Conciliação antes de gravar. Tela de número: sem Capi. */
 export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onConfirmar }: Props) {
   const [estado, setEstado] = useState<Estado>({ etapa: 'escolher' });
   const [escolhas, setEscolhas] = useState<EscolhasDaImportacao>({ categorias: {}, duvidosas: {} });
+  const [focoNoTotal, setFocoNoTotal] = useState(false);
+  const discreto = useModoDiscreto();
 
   async function escolher(arquivo: File | undefined) {
     if (!arquivo) return;
     setEstado({ etapa: 'lendo' });
     setEscolhas({ categorias: {}, duvidosas: {} });
     try {
-      const leitura = lerFaturaPicPay(await lerPaginasDoArquivo(arquivo));
-      // Só concilia o que bateu com o PDF: com erro, nada segue adiante.
-      const revisao = leitura.fatura && leitura.erros.length === 0 ? await prepararRevisao(leitura.fatura) : null;
-      setEstado({ etapa: 'revisar', leitura, revisao });
+      setEstado({ etapa: 'conferir', conferencia: novaConferencia(lerFatura(await lerPaginasDoArquivo(arquivo))) });
     } catch {
       setEstado({ etapa: 'falhou' });
     }
   }
 
+  const conferindo = estado.etapa === 'conferir' ? estado : null;
+  const c = conferindo?.conferencia ?? null;
+  const totalDigitado = c ? valorEmCentavos(c.total) : null;
+  const conferencia = c && totalDigitado !== null ? conferirTotal(c.linhas, totalDigitado) : null;
+  const falta = !c ? null
+    : !c.fechamento ? 'Falta a data de fechamento'
+    : !c.vencimento ? 'Falta a data de vencimento'
+    : c.linhas.length === 0 ? 'Falta pelo menos uma linha'
+    : totalDigitado === null ? 'Falta o total da fatura'
+    : !conferencia?.bate ? 'A soma ainda não bate'
+    : null;
+
+  const mudar = (parcial: Partial<Conferencia>) => {
+    if (conferindo) setEstado({ ...conferindo, conferencia: { ...conferindo.conferencia, ...parcial }, erroAoPreparar: false });
+  };
+
+  async function seguir() {
+    if (!conferindo || falta) return;
+    const { banco, fechamento, vencimento, linhas } = conferindo.conferencia;
+    const fatura = montarFatura({ banco, fechamento, vencimento, linhas });
+    setEstado({ ...conferindo, preparando: true, erroAoPreparar: false });
+    try {
+      const revisao = await prepararRevisao(fatura);
+      setEscolhas({ categorias: {}, duvidosas: {} });
+      setEstado({ etapa: 'revisar', conferencia: conferindo.conferencia, fatura, revisao });
+    } catch {
+      setEstado({ ...conferindo, preparando: false, erroAoPreparar: true });
+    }
+  }
+
   const revisar = estado.etapa === 'revisar' ? estado : null;
-  const leitura = revisar?.leitura ?? null;
   const revisao = revisar?.revisao ?? null;
   const confirmacao = revisao ? confirmarImportacao(revisao, escolhas) : null;
 
@@ -123,22 +232,25 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
   const jaImportados = doTipo('ja-importado');
   const estornos = doTipo('estorno');
   const estornosSemPar = doTipo('estorno-sem-par');
-  const nomeDaCategoria = (id: string | undefined) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
+  const nomeDaCategoria = (id: string | undefined) => categorias.find((cat) => cat.id === id)?.nome ?? 'Outros';
   const faltam = confirmacao && !confirmacao.pronto ? confirmacao.faltam.length : 0;
   const aGravar = confirmacao?.pronto ? confirmacao.lancamentos.length : 0;
+  const ocupado = estado.etapa === 'lendo' || !!revisar?.gravando || !!conferindo?.preparando;
+  const lidas = c?.resultado.leitura.linhas.length ?? 0;
+  const ignoradas = c?.resultado.leitura.ignoradas ?? 0;
 
   const seletorDeCategoria = (linha: LinhaDeFatura, sugerida: string | null) => (
     <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {sugerida ? 'Categoria sugerida' : 'Sem sugestão: escolha a Categoria'}
       <select className="seletor" value={escolhas.categorias[linha.id] ?? sugerida ?? 'outros'} onChange={(e) => escolherCategoria(linha.id, e.target.value)}>
-        {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+        {categorias.map((cat) => <option key={cat.id} value={cat.id}>{cat.nome}</option>)}
       </select>
     </label>
   );
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Importar fatura" linha2={leitura ? 'revisar' : 'PDF do PicPay'} onVoltar={() => navegar('fatura')} />
+      <Cabecalho linha1="Importar fatura" linha2={revisar ? 'revisar' : c ? 'conferir' : 'PDF do cartão'} onVoltar={() => navegar('fatura')} />
       <Folha>
         {estado.etapa === 'importada' ? (
           <section className="cartao linha-form" style={{ margin: 0 }} role="status">
@@ -153,11 +265,11 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
           </section>
         ) : (
           <section className="cartao linha-form" style={{ margin: 0 }} aria-label="Escolher o PDF">
-            <h2 className="titulo">PDF da fatura do PicPay</h2>
-            <p className="rotulo" style={{ margin: 0 }}>Eu leio o PDF aqui no aparelho. Ele não é enviado para lugar nenhum e não fica guardado: só os lançamentos.</p>
+            <h2 className="titulo">PDF da fatura do cartão</h2>
+            <p className="rotulo" style={{ margin: 0 }}>De qualquer banco. Eu leio o PDF aqui no aparelho. Ele não é enviado para lugar nenhum e não fica guardado: só os lançamentos.</p>
             <label className="chip" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}>
-              {leitura ? 'Escolher outro PDF' : 'Escolher PDF'}
-              <input type="file" accept="application/pdf,.pdf" className="so-leitor" disabled={estado.etapa === 'lendo' || !!revisar?.gravando}
+              {c || revisar ? 'Escolher outro PDF' : 'Escolher PDF'}
+              <input type="file" accept="application/pdf,.pdf" className="so-leitor" disabled={ocupado}
                 onChange={(e) => { void escolher(e.target.files?.[0]); e.target.value = ''; }} />
             </label>
             {estado.etapa === 'lendo' && <p className="rotulo" role="status" style={{ margin: 0 }}>Lendo o PDF…</p>}
@@ -167,59 +279,137 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
           </section>
         )}
 
-        {leitura && revisar && (
+        {conferindo && c && (
           <>
-            {leitura.erros.length > 0 && (
-              <section className="cartao linha-form" style={{ margin: '12px 0 0', background: 'var(--badsf)' }} role="alert" aria-label="Erros da leitura">
-                <h2 className="titulo" style={{ color: 'var(--bad)' }}>Os números não batem</h2>
-                <p className="rotulo" style={{ margin: 0 }}>Para não importar nada errado, esta fatura não vai entrar. Confira se o PDF é a fatura completa do PicPay.</p>
-                <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {leitura.erros.map((e, i) => <li key={i} className="texto-2" style={{ overflowWrap: 'anywhere' }}><MensagemDeErro erro={e} /></li>)}
-                </ul>
-              </section>
-            )}
+            <section className="cartao linha-form" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-conferir">
+              <h2 className="titulo" id="titulo-conferir">
+                {lidas > 0 ? `Li ${lidas} ${lidas === 1 ? 'lançamento' : 'lançamentos'}. Confira o total` : 'Não achei lançamentos neste PDF'}
+              </h2>
+              {c.resultado.conferida && <p className="rotulo" style={{ margin: 0 }}>Conferi cada subtotal e o total geral impresso no PDF.</p>}
+              {lidas === 0 && <p className="rotulo" style={{ margin: 0 }}>Você pode adicionar as linhas à mão ou escolher outro PDF.</p>}
 
-            {leitura.fatura && (
-              <section className="cartao linha-form" style={{ margin: '12px 0 0' }} aria-label="Conferência">
-                <h2 className="titulo">Revisar</h2>
-                <p className="rotulo" style={{ margin: 0 }}>
-                  Fecha em {dataLonga(leitura.fatura.fechamento)} · vence {dataLonga(leitura.fatura.vencimento)}
+              <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                Banco
+                <select className="seletor" value={c.banco} onChange={(e) => mudar({ banco: e.target.value as Banco })}>
+                  {BANCOS.map((b) => <option key={b} value={b}>{NOMES_DOS_BANCOS[b]}</option>)}
+                </select>
+              </label>
+              <label className="linha-data">
+                <span className="rotulo" style={{ fontSize: 13 }}>{c.resultado.leitura.fechamento ? 'Fechamento' : 'Fechamento: não achei no PDF'}</span>
+                <input type="date" value={c.fechamento} onChange={(e) => mudar({ fechamento: e.target.value })} aria-invalid={!c.fechamento} />
+              </label>
+              <label className="linha-data">
+                <span className="rotulo" style={{ fontSize: 13 }}>{c.resultado.leitura.vencimento ? 'Vencimento' : 'Vencimento: não achei no PDF'}</span>
+                <input type="date" value={c.vencimento} onChange={(e) => mudar({ vencimento: e.target.value })} aria-invalid={!c.vencimento} />
+              </label>
+              <label className="rotulo" htmlFor="total-da-fatura" style={{ padding: '0 4px' }}>
+                {c.resultado.leitura.totalSugerido !== null ? 'Total da fatura: achei este no PDF, confira com o impresso' : 'Total da fatura, como está impresso'}
+              </label>
+              <div className="campo">
+                <input id="total-da-fatura" value={c.total} onChange={(e) => mudar({ total: e.target.value })} placeholder="0,00" inputMode="decimal" autoComplete="off"
+                  className={discreto && !focoNoTotal ? 'texto-escondido' : undefined} onFocus={() => setFocoNoTotal(true)} onBlur={() => setFocoNoTotal(false)} />
+              </div>
+
+              <ul className="lista-compra" style={{ margin: 0 }}>
+                <li>
+                  <span>Soma das linhas</span>
+                  <span className="num" style={{ fontWeight: 600, color: conferencia && !conferencia.bate ? 'var(--bad)' : 'var(--tx)' }}>
+                    <Valor centavos={somaDasLinhas(c.linhas)} />
+                  </span>
+                </li>
+              </ul>
+              {conferencia && !conferencia.bate && (
+                <p role="status" style={{ margin: 0, color: 'var(--bad)', fontWeight: 600 }}>
+                  {conferencia.diferenca > 0
+                    ? <>Faltam <Valor centavos={conferencia.diferenca} /> para chegar ao total. Alguma linha pode não ter sido lida: corrija ou adicione.</>
+                    : <>A soma passa do total em <Valor centavos={-conferencia.diferenca} />. Confira se há linha que não é da fatura e exclua.</>}
                 </p>
-                <ul className="lista-compra" style={{ margin: 0 }}>
-                  {leitura.subtotais.map((s, i) => (
+              )}
+              {conferindo.erroAoPreparar && <p role="alert" style={{ margin: 0, color: 'var(--bad)', fontWeight: 600 }}>Não consegui preparar a revisão. Tente de novo.</p>}
+              <button type="button" className="botao-principal" disabled={!!falta || !!conferindo.preparando} onClick={() => void seguir()}>
+                {conferindo.preparando ? 'Preparando…' : falta ?? 'Seguir para a revisão'}
+                <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
+              </button>
+              <p className="rotulo" style={{ margin: 0 }}>Só importo quando a soma bate com o total. Nada é gravado antes de você confirmar.</p>
+            </section>
+
+            <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-linhas">
+              <h2 className="titulo" id="titulo-linhas">Linhas da fatura</h2>
+              {ignoradas > 0 && (
+                <p className="rotulo" style={{ margin: '2px 0 0' }}>Deixei de fora {ignoradas} {ignoradas === 1 ? 'linha' : 'linhas'} de pagamento ou saldo.</p>
+              )}
+              <ul>
+                {c.linhas.map((l, i) => {
+                  const data = dataDaLinhaLida(l, c.fechamento);
+                  return c.editando === i ? (
                     <li key={i}>
-                      <span>{s.secao}</span>
-                      <span className="num" style={{ color: s.lido === s.impresso ? undefined : 'var(--bad)' }}><Valor centavos={s.lido} /></span>
+                      <FormDaLinha inicial={l} dataInicial={data}
+                        onCancelar={() => mudar({ editando: null })}
+                        onSalvar={(nova) => mudar({ linhas: c.linhas.map((x, j) => (j === i ? nova : x)), editando: null })} />
                     </li>
-                  ))}
-                  <li>
-                    <span style={{ fontWeight: 600, color: 'var(--tx)' }}>Total geral</span>
-                    <span className="num" style={{ fontWeight: 600, color: leitura.total.lido === leitura.total.impresso ? undefined : 'var(--bad)' }}><Valor centavos={leitura.total.lido} /></span>
-                  </li>
-                </ul>
-                {revisao && (
-                  <ul className="lista-compra" style={{ margin: 0 }} aria-label="Resumo da Conciliação">
-                    <li><span>Novos</span><span className="num">{novos.length}</span></li>
-                    <li><span>Já lançados</span><span className="num">{jaLancados.length}</span></li>
-                    {estornos.length > 0 && <li><span>Estornos</span><span className="num">{estornos.length}</span></li>}
-                    {duvidosas.length + estornosSemPar.length > 0 && <li><span>Pedem sua escolha</span><span className="num">{duvidosas.length + estornosSemPar.length}</span></li>}
-                    {jaImportados.length > 0 && <li><span>Já importados antes</span><span className="num">{jaImportados.length}</span></li>}
-                  </ul>
-                )}
-                {idsImportados.includes(leitura.fatura.id) && (
-                  <p className="rotulo" style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Esta fatura já foi importada. O que já entrou não se repete.</p>
-                )}
-                {revisar.erroAoGravar && <p role="alert" style={{ margin: 0, color: 'var(--bad)', fontWeight: 600 }}>Não consegui gravar. Nada foi salvo; tente de novo.</p>}
-                <button type="button" className="botao-principal" disabled={!confirmacao?.pronto || !!revisar.gravando} onClick={() => void confirmar()}>
-                  {revisar.gravando ? 'Gravando…'
-                    : !revisao ? 'Não dá para importar'
-                    : faltam > 0 ? `Falta escolher ${faltam}`
-                    : aGravar > 0 ? 'Confirmar importação' : 'Confirmar'}
-                  <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
-                </button>
-                {revisao && <p className="rotulo" style={{ margin: 0 }}>Nada é gravado antes de você confirmar.</p>}
-              </section>
-            )}
+                  ) : (
+                    <li key={i} className="linha-form" style={{ padding: '10px 0', gap: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
+                        <span className="item-texto">
+                          <span className="item-loja">{nomeDaLoja(l.loja)}</span>
+                          <span className="rotulo">{detalhes(l, diaEMes(l))}</span>
+                        </span>
+                        <ValorDaLinha tipo={l.tipo} valor={l.valor} />
+                      </div>
+                      <div style={{ display: 'flex', gap: 4 }}>
+                        <button type="button" className="link link-aviso" aria-label={`Corrigir ${nomeDaLoja(l.loja)}`} onClick={() => mudar({ editando: i })}>Corrigir</button>
+                        <button type="button" className="link link-aviso" aria-label={`Excluir ${nomeDaLoja(l.loja)}`}
+                          onClick={() => mudar({ linhas: c.linhas.filter((_, j) => j !== i), editando: null })}>Excluir</button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              {c.editando === 'nova' ? (
+                <FormDaLinha inicial={null} dataInicial={c.fechamento || hoje()}
+                  onCancelar={() => mudar({ editando: null })}
+                  onSalvar={(nova) => mudar({ linhas: [...c.linhas, nova], editando: null })} />
+              ) : (
+                <button type="button" className="chip chip-novo" style={{ marginTop: 8 }} onClick={() => mudar({ editando: 'nova' })}>+ Adicionar linha</button>
+              )}
+            </section>
+          </>
+        )}
+
+        {revisar && revisao && (
+          <>
+            <section className="cartao linha-form" style={{ margin: '12px 0 0' }} aria-label="Conferência">
+              <h2 className="titulo">Revisar</h2>
+              <p className="rotulo" style={{ margin: 0 }}>
+                {NOMES_DOS_BANCOS[revisar.conferencia.banco]} · fecha em {dataLonga(revisar.fatura.fechamento)} · vence {dataLonga(revisar.fatura.vencimento)}
+              </p>
+              <ul className="lista-compra" style={{ margin: 0 }}>
+                <li>
+                  <span style={{ fontWeight: 600, color: 'var(--tx)' }}>Total da fatura</span>
+                  <span className="num" style={{ fontWeight: 600 }}><Valor centavos={somaDasLinhas(revisar.conferencia.linhas)} /></span>
+                </li>
+              </ul>
+              <ul className="lista-compra" style={{ margin: 0 }} aria-label="Resumo da Conciliação">
+                <li><span>Novos</span><span className="num">{novos.length}</span></li>
+                <li><span>Já lançados</span><span className="num">{jaLancados.length}</span></li>
+                {estornos.length > 0 && <li><span>Estornos</span><span className="num">{estornos.length}</span></li>}
+                {duvidosas.length + estornosSemPar.length > 0 && <li><span>Pedem sua escolha</span><span className="num">{duvidosas.length + estornosSemPar.length}</span></li>}
+                {jaImportados.length > 0 && <li><span>Já importados antes</span><span className="num">{jaImportados.length}</span></li>}
+              </ul>
+              {idsImportados.includes(revisar.fatura.id) && (
+                <p className="rotulo" style={{ margin: 0, color: 'var(--warn)', fontWeight: 600 }}>Esta fatura já foi importada. O que já entrou não se repete.</p>
+              )}
+              {revisar.erroAoGravar && <p role="alert" style={{ margin: 0, color: 'var(--bad)', fontWeight: 600 }}>Não consegui gravar. Nada foi salvo; tente de novo.</p>}
+              <button type="button" className="botao-principal" disabled={!confirmacao?.pronto || !!revisar.gravando} onClick={() => void confirmar()}>
+                {revisar.gravando ? 'Gravando…'
+                  : faltam > 0 ? `Falta escolher ${faltam}`
+                  : aGravar > 0 ? 'Confirmar importação' : 'Confirmar'}
+                <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
+              </button>
+              <button type="button" className="link link-aviso" style={{ alignSelf: 'flex-start' }} disabled={!!revisar.gravando}
+                onClick={() => setEstado({ etapa: 'conferir', conferencia: revisar.conferencia })}>Voltar e corrigir linhas</button>
+              <p className="rotulo" style={{ margin: 0 }}>Nada é gravado antes de você confirmar.</p>
+            </section>
 
             {duvidosas.length + estornosSemPar.length > 0 && (
               <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-duvidosas">
@@ -235,7 +425,7 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
                         Não achei a compra nos 90 dias antes. Volta para qual Categoria?
                         <select className="seletor" value={escolhas.categorias[s.linha.id] ?? ''} onChange={(e) => escolherCategoria(s.linha.id, e.target.value)}>
                           <option value="" disabled>Escolha a Categoria</option>
-                          {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                          {categorias.map((cat) => <option key={cat.id} value={cat.id}>{cat.nome}</option>)}
                         </select>
                       </label>
                     </Linha>
@@ -271,7 +461,7 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
                         <label className="rotulo" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                           Volta para
                           <select className="seletor" value={escolhas.categorias[s.linha.id] ?? daOriginal ?? 'outros'} onChange={(e) => escolherCategoria(s.linha.id, e.target.value)}>
-                            {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                            {categorias.map((cat) => <option key={cat.id} value={cat.id}>{cat.nome}</option>)}
                           </select>
                         </label>
                         <span className="so-leitor">Categoria da compra original: {nomeDaCategoria(daOriginal)}</span>
@@ -309,7 +499,7 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
               </section>
             )}
 
-            {revisao && revisao.semPar.length > 0 && (
+            {revisao.semPar.length > 0 && (
               <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-labelledby="titulo-sem-par">
                 <h2 className="titulo" id="titulo-sem-par">Não achei na fatura</h2>
                 <p className="rotulo" style={{ margin: '2px 0 0' }}>Você lançou, mas não aparecem neste PDF. Podem cair na próxima fatura ou ter sido pagos de outro jeito. Nada muda neles.</p>
@@ -324,12 +514,6 @@ export function ImportarFatura({ idsImportados, categorias, prepararRevisao, onC
                     </li>
                   ))}
                 </ul>
-              </section>
-            )}
-
-            {!revisao && leitura.fatura && leitura.fatura.linhas.length > 0 && (
-              <section className="cartao lista" style={{ margin: '12px 0 0' }} aria-label="Linhas lidas">
-                <ul>{leitura.fatura.linhas.map((l) => <Linha key={l.id} linha={l} />)}</ul>
               </section>
             )}
           </>
