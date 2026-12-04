@@ -77,6 +77,16 @@ describe('Vários cartões no Repositório', () => {
     expect(await lerCartoes()).toEqual({ cartoes: [...c.cartoes, nubank], padrao: 'nubank' });
   });
 
+  it('datas antigas que chegam depois de uma migração vazia viram o Principal, uma vez só', async () => {
+    expect(await lerCartoes()).toEqual({ cartoes: [], padrao: null });
+    const db = await abrirBanco();
+    await db.put('ajustes', { diaDeFechamento: 5, diaDeVencimento: 10 }, 'cartao');
+
+    expect((await lerCartoes()).cartoes).toEqual([{ id: 'principal', nome: 'Principal', banco: 'outro', diaDeFechamento: 5, diaDeVencimento: 10 }]);
+    await salvarCartoes({ cartoes: [], padrao: null });
+    expect(await lerCartoes()).toEqual({ cartoes: [], padrao: null });
+  });
+
   it('padrão que não é um dos cartões vira o primeiro', async () => {
     const um = { id: 'a', nome: 'A', banco: 'outro' as const, diaDeFechamento: 1, diaDeVencimento: 10 };
     await salvarCartoes({ cartoes: [um], padrao: 'sumiu' });

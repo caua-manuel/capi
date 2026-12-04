@@ -18,15 +18,17 @@ export async function lerCartoes(): Promise<CartoesDoUsuario> {
   const db = await abrirBanco();
   const tx = db.transaction(['ajustes', 'lancamentos', 'faturas'], 'readwrite');
   const ajustes = tx.objectStore('ajustes');
-  const [cartoes, padrao] = await Promise.all([ajustes.get(CHAVE_DOS_CARTOES), ajustes.get(CHAVE_DO_PADRAO)]);
-  if (Array.isArray(cartoes)) {
+  const [cartoes, padrao, antigo] = await Promise.all([
+    ajustes.get(CHAVE_DOS_CARTOES), ajustes.get(CHAVE_DO_PADRAO), ajustes.get(CHAVE_ANTIGA) as Promise<DatasDoCartao | undefined>,
+  ]);
+  // Migra quando não há lista ou quando ela está vazia e as datas antigas apareceram depois.
+  if (Array.isArray(cartoes) && (cartoes.length > 0 || !antigo)) {
     await tx.done;
     return { cartoes: cartoes as Cartao[], padrao: typeof padrao === 'string' ? padrao : null };
   }
 
   const faturas = tx.objectStore('faturas');
   const antigas = (await faturas.getAll()).filter((f) => !f.cartaoId);
-  const antigo = (await ajustes.get(CHAVE_ANTIGA)) as DatasDoCartao | undefined;
   // O banco das Faturas já importadas (o código delas começava pelo banco) vira o banco do Principal.
   const banco = bancoConhecido(antigas[0]?.id.split('-')[0]);
   const migrado: CartoesDoUsuario = antigo?.diaDeFechamento && antigo.diaDeVencimento
@@ -43,6 +45,8 @@ export async function lerCartoes(): Promise<CartoesDoUsuario> {
   }
   await ajustes.put(migrado.cartoes, CHAVE_DOS_CARTOES);
   await ajustes.put(migrado.padrao, CHAVE_DO_PADRAO);
+  // As datas antigas já estão no Principal. Sem elas, apagar todos os cartões não traz o Principal de volta.
+  if (antigo) await ajustes.delete(CHAVE_ANTIGA);
   await tx.done;
   return migrado;
 }
