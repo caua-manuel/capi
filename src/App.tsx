@@ -38,12 +38,13 @@ import { listarFaturas } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
 import { Analise } from './telas/Analise';
 import { analisarGastos } from './motor/analise';
-import { Fatura as TelaFatura } from './telas/Fatura';
+import { Fatura as TelaFatura, TODOS_OS_CARTOES } from './telas/Fatura';
+import { Cartoes } from './telas/Cartoes';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
 import { ciclosDosLancamentos } from './motor/previsao';
 import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, type CartoesDoUsuario, type DatasDoCartao } from './dominio/cartao';
-import { lerCartoes, salvarCartoes } from './repositorio/cartoes';
+import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
 import { casarCartao } from './leitor/cartao';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
@@ -182,8 +183,10 @@ export function App() {
   const [metas, setMetas] = useState<Meta[]>([]);
   const [faturas, setFaturas] = useState<Fatura[]>([]);
   const [cartoes, setCartoes] = useState<CartoesDoUsuario>({ cartoes: [], padrao: null });
-  // O cartão padrão: o que a Fatura mostra e edita até a tela dos vários cartões.
   const cartao = cartoes.cartoes.find((c) => c.id === cartoes.padrao);
+  // O cartão escolhido na Fatura; os Lançamentos da fatura são os dele (em Todos, os do padrão).
+  const [cartaoNaFatura, setCartaoNaFatura] = useState(TODOS_OS_CARTOES);
+  const cartaoDosLancamentos = cartoes.cartoes.find((c) => c.id === cartaoNaFatura) ?? cartao;
   const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
   const [preferenciasPush, setPreferenciasPush] = useState<PreferenciasDeAvisosPush | null>(null);
   function mudarPreferenciasPush(tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) {
@@ -324,10 +327,10 @@ export function App() {
   }, [rota, cartao, recentes]);
 
   const ciclosDaFatura = useMemo(() => (
-    cartao && Array.isArray(historicoDaFatura)
-      ? ciclosDosLancamentos(hoje(), cartao, historicoDaFatura.filter((l) => cartaoDe(l.cartaoId, cartoes) === cartao.id))
+    cartaoDosLancamentos && Array.isArray(historicoDaFatura)
+      ? ciclosDosLancamentos(hoje(), cartaoDosLancamentos, historicoDaFatura.filter((l) => cartaoDe(l.cartaoId, cartoes) === cartaoDosLancamentos.id))
       : null
-  ), [cartao, cartoes, historicoDaFatura]);
+  ), [cartaoDosLancamentos, cartoes, historicoDaFatura]);
 
   const entradaDoMotor = useMemo<EntradaDoMotor | null>(() => {
     if (!onboarding) return null;
@@ -545,6 +548,9 @@ export function App() {
           avisosPush={preferenciasPush} onMudarAvisoPush={mudarPreferenciasPush} erroDosAvisos={erroDosAvisos}
           categoriasPadrao={todas.length - proprias.length} categoriasProprias={proprias.length}
           resumoDosParametros={resumoDosParametros(parametros.valores)}
+          resumoDosCartoes={cartoes.cartoes.length === 0 ? 'Nenhum cadastrado ainda'
+            : cartoes.cartoes.length === 1 ? `${cartoes.cartoes[0]!.nome} · fecha dia ${cartoes.cartoes[0]!.diaDeFechamento}`
+            : `${cartoes.cartoes.length} cartões · padrão: ${cartao?.nome ?? ''}`}
           resumoDoBackup={ultimoBackup ? `Último há ${Math.max(0, Math.round((Date.parse(hoje()) - Date.parse(ultimoBackup)) / 86400000))} dias` : 'Você ainda não exportou'} />
       )}
       {rota === 'lojas-aprendidas' && <LojasAprendidas regras={regras} categorias={todas} onMudar={async (loja, categoriaId) => {
@@ -603,30 +609,39 @@ export function App() {
         <PossoComprar entrada={entradaDoMotor} categorias={visiveis} onEsperar24h={guardarCompra} />
       )}
       {rota === 'fatura' && (
-        <TelaFatura previsao={saida?.previsao ?? null} evolucao={saida?.evolucao ?? null} cartao={cartao} categorias={todas}
+        <TelaFatura previsao={saida?.previsao ?? null} previsoes={saida?.previsoes ?? []} cartoes={cartoes} selecionado={cartaoNaFatura} onSelecionar={setCartaoNaFatura}
+          evolucao={saida?.evolucao ?? null} categorias={todas}
           onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} />
       )}
       {rota === 'importar-fatura' && (
-        <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis} cartaoId={cartoes.padrao}
+        <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis} cartoes={cartoes}
           prepararRevisao={async (fatura) => {
             // Folga: 3 dias depois (a Conciliação aceita até 3 dias) e 90 antes (a compra original de um estorno).
             const { de, ate } = periodoDaFatura(fatura.fechamento);
             const [lancamentosDoCiclo, regrasAtuais] = await Promise.all([listarLancamentosEntre(somarDias(de, -DIAS_DO_ESTORNO), somarDias(ate, 3)), lerRegras()]);
             return prepararImportacao({
-              fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(), cartaoPadrao: cartoes.padrao,
+              fatura, lancamentos: lancamentosDoCiclo, fixos, agora: new Date().toISOString(),
+              // Sem cartões, o primeiro criado pela Fatura é o Principal, que já tem os gastos de antes.
+              cartaoPadrao: cartoes.padrao ?? ID_DO_CARTAO_PRINCIPAL,
               sugerirCategoria: (loja) => sugerirCategoria(loja, visiveis, regrasAtuais),
             });
           }}
-          onConfirmar={async ({ fatura, lancamentos: aGravar, regras: novasRegras }) => {
+          onConfirmar={async ({ fatura, lancamentos: aGravar, regras: novasRegras }, cartaoNovo) => {
+            if (cartaoNovo) await salvarCartoes({ cartoes: [...cartoes.cartoes, cartaoNovo], padrao: cartoes.padrao ?? cartaoNovo.id });
             await gravarImportacao(fatura, aGravar, novasRegras);
             await recarregar();
           }} />
       )}
       {rota === 'lancamentos-da-fatura' && (
-        <LancamentosDaFatura ciclos={ciclosDaFatura} categorias={todas}
+        <LancamentosDaFatura ciclos={ciclosDaFatura} categorias={todas} cartao={cartoes.cartoes.length > 1 ? cartaoDosLancamentos?.nome : undefined}
           mensagem={historicoDaFatura === 'erro' ? 'Não consegui abrir os lançamentos. Volte à Fatura e tente de novo.'
             : !cartao && onboarding !== null ? 'Configure as datas do cartão na Fatura.' : 'Carregando lançamentos…'}
           onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
+      )}
+      {rota === 'cartoes' && (
+        <Cartoes cartoes={cartoes}
+          onSalvar={(c) => { setCartoes(c); void salvarCartoes(c).then(recarregar); }}
+          onApagar={(id) => { void apagarCartao(id).then(recarregar); }} />
       )}
       {rota === 'assinaturas' && <Assinaturas recorrentes={saida?.recorrentes ?? []} />}
       {rota === 'analise' && analise && <Analise analise={analise} categorias={todas} />}
@@ -668,7 +683,9 @@ export function App() {
       {apagados && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
       {folhaAberta && (
         <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
-          onCriarCategoria={criarCategoria}
+          onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}
+          cartaoInicial={folhaAberta.tipo === 'editar' ? cartaoDe(folhaAberta.lancamento.cartaoId, cartoes)
+            : pendenteAberto ? cartaoDoPendente(pendenteAberto, cartoes) : cartoes.padrao}
           editando={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento : undefined}
           preenchimento={folhaAberta.tipo === 'novo' ? folhaAberta.preenchimento : undefined}
           outrosPendentes={pendenteAberto ? pendentesDoAtalho.length - 1 : 0}

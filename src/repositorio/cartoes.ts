@@ -62,3 +62,27 @@ export async function salvarCartoes(c: CartoesDoUsuario): Promise<void> {
     tx.done,
   ]);
 }
+
+/**
+ * Apaga um cartão. Os Lançamentos e as Faturas dele passam para o padrão que fica (se o
+ * apagado era o padrão, o primeiro dos que sobram). O último cartão não pode ser apagado.
+ */
+export async function apagarCartao(id: string): Promise<CartoesDoUsuario> {
+  const atual = await lerCartoes();
+  const cartoes = atual.cartoes.filter((c) => c.id !== id);
+  if (cartoes.length === 0 || cartoes.length === atual.cartoes.length) return atual;
+  const padrao = atual.padrao !== id && atual.padrao ? atual.padrao : cartoes[0]!.id;
+
+  const db = await abrirBanco();
+  const tx = db.transaction(['ajustes', 'lancamentos', 'faturas'], 'readwrite');
+  for (const nome of ['lancamentos', 'faturas'] as const) {
+    const loja = tx.objectStore(nome);
+    for (const item of await loja.getAll()) {
+      if (item.cartaoId === id) await loja.put({ ...item, cartaoId: padrao });
+    }
+  }
+  await tx.objectStore('ajustes').put(cartoes, CHAVE_DOS_CARTOES);
+  await tx.objectStore('ajustes').put(padrao, CHAVE_DO_PADRAO);
+  await tx.done;
+  return { cartoes, padrao };
+}

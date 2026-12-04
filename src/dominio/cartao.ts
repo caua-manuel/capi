@@ -41,3 +41,27 @@ export function cartaoDe(cartaoId: string | undefined, c: CartoesDoUsuario): str
   if (cartaoId && c.cartoes.some((x) => x.id === cartaoId)) return cartaoId;
   return c.padrao;
 }
+
+/** Valor do seletor de cartão que pede um cartão novo, criado com as datas da Fatura. */
+export const NOVO_CARTAO = 'novo';
+
+/** O cartão sugerido para uma Fatura importada: o do mesmo banco; senão, o padrão; sem cartões, um novo. */
+export function cartaoDaFatura(banco: Banco, c: CartoesDoUsuario): string {
+  const doBanco = banco === 'outro' ? undefined : c.cartoes.find((x) => x.banco === banco);
+  return doBanco?.id ?? c.padrao ?? NOVO_CARTAO;
+}
+
+/** O cartão criado a partir de uma Fatura. O primeiro é o Principal, que recebe os gastos de antes. */
+export function novoCartaoDaFatura(
+  f: { banco: Banco; fechamento: string; vencimento: string }, c: CartoesDoUsuario, gerarId: () => string,
+): Cartao {
+  const base = f.banco === 'outro' ? 'Cartão' : NOMES_DOS_BANCOS[f.banco];
+  const usados = new Set(c.cartoes.map((x) => x.nome.toLowerCase()));
+  let nome = base;
+  for (let n = 2; usados.has(nome.toLowerCase()); n++) nome = `${base} ${n}`;
+  return {
+    id: c.cartoes.length === 0 ? ID_DO_CARTAO_PRINCIPAL : `cartao-${gerarId()}`,
+    nome, banco: f.banco,
+    diaDeFechamento: Number(f.fechamento.slice(8, 10)), diaDeVencimento: Number(f.vencimento.slice(8, 10)),
+  };
+}

@@ -72,7 +72,7 @@ export function PossoComprar({ entrada, categorias, onEsperar24h }: Props) {
                 </li>
                 {resposta.previsao && (
                   <li>
-                    <span>Previsão de fatura</span>
+                    <span>Previsão de fatura{(entrada.cartoes?.cartoes.length ?? 0) > 1 ? ` do ${resposta.previsao.cartao}` : ''}</span>
                     <span className="num"><Valor centavos={resposta.previsao.antes} /> → <Valor centavos={resposta.previsao.depois} /></span>
                   </li>
                 )}

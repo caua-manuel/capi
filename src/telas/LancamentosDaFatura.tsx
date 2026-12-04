@@ -12,12 +12,14 @@ interface Props {
   categorias: readonly Categoria[];
   mensagem: string;
   onEditar: (lancamento: Lancamento) => void;
+  /** Nome do cartão, quando há mais de um. */
+  cartao?: string;
 }
 
 const origens: Record<OrigemDoLancamento, string> = { manual: 'Manual', applepay: 'Apple Pay', importacao: 'Importação' };
 const dataCurta = (data: string) => `${data.slice(8, 10)}/${data.slice(5, 7)}/${data.slice(0, 4)}`;
 
-export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar }: Props) {
+export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar, cartao }: Props) {
   const [fechamento, setFechamento] = useState('');
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [ordem, setOrdem] = useState<OrdemDosLancamentos>('recente');
@@ -34,7 +36,7 @@ export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar }: 
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Lançamentos" linha2="da fatura" onVoltar={() => navegar('fatura')} />
+      <Cabecalho linha1="Lançamentos" linha2={cartao ? `da fatura do ${cartao}` : 'da fatura'} onVoltar={() => navegar('fatura')} />
       <Folha>
         {ciclo ? (
           <div className="linha-form lancamentos-da-fatura">
