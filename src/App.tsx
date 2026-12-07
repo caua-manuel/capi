@@ -43,9 +43,9 @@ import { Cartoes } from './telas/Cartoes';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
 import { ciclosDosLancamentos } from './motor/previsao';
-import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, type CartoesDoUsuario, type DatasDoCartao } from './dominio/cartao';
+import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, incluirCartao, type CartoesDoUsuario, type DatasDoCartao, type RascunhoDoCartao } from './dominio/cartao';
 import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
-import { casarCartao } from './leitor/cartao';
+import { bancoPeloNome, casarCartao } from './leitor/cartao';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
@@ -441,8 +441,9 @@ export function App() {
     nome: m.nome, atual: m.atual, progresso: m.progresso, data: m.dataNoRitmo ? mesCurto(m.dataNoRitmo) : undefined,
   }));
 
-  async function concluirOnboarding(respostas: RespostasDoOnboarding) {
+  async function concluirOnboarding(respostas: RespostasDoOnboarding, cartaoNovo?: RascunhoDoCartao & DatasDoCartao) {
     await gravarOnboarding(respostas);
+    if (cartaoNovo && cartoes.cartoes.length === 0) await criarCartao(cartaoNovo);
     const sincronizados = sincronizarFixosDoOnboarding(fixos, respostas, onboarding ? mes : mesDe(respostas.respondidoEm));
     await salvarFixos(sincronizados);
     setFixos(sincronizados);
@@ -462,6 +463,13 @@ export function App() {
     const novos: CartoesDoUsuario = cartao
       ? { ...cartoes, cartoes: cartoes.cartoes.map((c) => (c.id === cartao.id ? { ...c, ...datas } : c)) }
       : { cartoes: [...cartoes.cartoes, cartaoPrincipal(datas)], padrao: ID_DO_CARTAO_PRINCIPAL };
+    setCartoes(novos);
+    await salvarCartoes(novos);
+  }
+
+  /** Cartão cadastrado no passo guiado (Fatura vazia ou Onboarding). O primeiro vira o padrão. */
+  async function criarCartao(rascunho: RascunhoDoCartao & DatasDoCartao) {
+    const novos = incluirCartao(rascunho, bancoPeloNome(rascunho.nome), cartoes, () => crypto.randomUUID());
     setCartoes(novos);
     await salvarCartoes(novos);
   }
@@ -611,7 +619,7 @@ export function App() {
       {rota === 'fatura' && (
         <TelaFatura previsao={saida?.previsao ?? null} previsoes={saida?.previsoes ?? []} cartoes={cartoes} selecionado={cartaoNaFatura} onSelecionar={setCartaoNaFatura}
           evolucao={saida?.evolucao ?? null} categorias={todas}
-          onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} />
+          onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} onCriarCartao={(r) => void criarCartao(r)} />
       )}
       {rota === 'importar-fatura' && (
         <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis} cartoes={cartoes}
@@ -651,14 +659,14 @@ export function App() {
       )}
       {rota === 'onboarding' && onboarding !== null && (
         <Onboarding inicial={onboarding} categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          onConcluir={(r) => void concluirOnboarding(r)} onSair={() => navegar(onboarding ? 'ajustes' : 'inicio')} />
+          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar(onboarding ? 'ajustes' : 'inicio')} />
       )}
       {rota === 'diagnostico' && saida && (
         <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => navegar('inicio')} onContinuar={() => navegar('inicio')} />
       )}
       {rota === 'diagnostico' && onboarding === undefined && (
         <Onboarding categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          onConcluir={(r) => void concluirOnboarding(r)} onSair={() => navegar('inicio')} />
+          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
       {rota === 'categorias' && (
