@@ -17,6 +17,7 @@ import type { PendenteDoAtalho } from './dominio/pendente';
 import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
 import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
+import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
@@ -661,6 +662,7 @@ export function App() {
           onConcluir={(r) => void concluirOnboarding(r)} onSair={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
+      {rota === 'nao-encontrada' && <NaoEncontrada />}
       {rota === 'categorias' && (
         <Categorias todas={todas} escondidas={escondidas} onAlternarEscondida={alternarEscondida}
           onCriar={(nome, grupo) => void criarCategoria(nome, grupo)} onRenomear={renomearCategoria} onApagar={apagarCategoria} />
