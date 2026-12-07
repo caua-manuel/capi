@@ -3,6 +3,18 @@ import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { enderecoDoPagamento } from '../leitor/pushDoAtalho';
 import { NotificacoesDoAtalho } from './NotificacoesDoAtalho';
 import { navegar } from './rotas';
+import { PRINTS_DO_GUIA, VARIAVEIS_DA_TRANSACAO } from './guiaDoAtalho';
+
+/** Print de um passo; some se o arquivo ainda não existe. */
+function PrintDoPasso({ print }: { print: { arquivo: string; descricao: string } }) {
+  const [falhou, setFalhou] = useState(false);
+  if (falhou) return null;
+  return (
+    <figure className="passo-print">
+      <img src={`${import.meta.env.BASE_URL}${print.arquivo}`} alt={print.descricao} loading="lazy" onError={() => setFalhou(true)} />
+    </figure>
+  );
+}
 
 export function Atalho() {
   const endereco = enderecoDoPagamento();
@@ -30,7 +42,7 @@ export function Atalho() {
               <h2 className="titulo">Crie a automação de Transação</h2>
               <p>Abra o Atalhos, toque em <strong>Automação</strong> e em <strong>+</strong>. Escolha <strong>Transação</strong> e marque seus cartões da Carteira.</p>
               <p>Selecione <strong>Executar Imediatamente</strong>, avance e toque em <strong>Nova Automação em Branco</strong>.</p>
-              <figure className="passo-print"><figcaption className="rotulo">Espaço para o print do passo</figcaption></figure>
+              <PrintDoPasso print={PRINTS_DO_GUIA.automacao} />
             </div>
           </li>
           <li className="cartao passo">
@@ -68,15 +80,16 @@ export function Atalho() {
                   <dd>
                     Escolha <strong>JSON</strong> e adicione dois campos.
                     <ul>
-                      <li><code>valor</code> recebe a variável <strong>Quantia</strong>.</li>
-                      <li><code>loja</code> recebe a variável <strong>Comerciante</strong>.</li>
+                      <li><code>valor</code> recebe a variável <strong>{VARIAVEIS_DA_TRANSACAO.valor}</strong>.</li>
+                      <li><code>loja</code> recebe a variável <strong>{VARIAVEIS_DA_TRANSACAO.loja}</strong>.</li>
                     </ul>
-                    Se você tem mais de um cartão, adicione também o campo opcional <code>cartao</code>, que recebe a variável <strong>Cartão ou Tíquete</strong>. O Capi põe o gasto no cartão de mesmo nome; sem esse campo, ou sem um nome parecido, o gasto vai para o cartão padrão.
+                    Se você tem mais de um cartão, adicione também o campo opcional <code>cartao</code>, que recebe a variável <strong>{VARIAVEIS_DA_TRANSACAO.cartao}</strong>. O Capi põe o gasto no cartão de mesmo nome; sem esse campo, ou sem um nome parecido, o gasto vai para o cartão padrão.
+                    <p className="rotulo">As variáveis aparecem ao tocar no campo, dentro de Transação. Os nomes podem mudar um pouco com a versão do iOS.</p>
                   </dd>
                 </div>
               </dl>
               <span className="rotulo" role="status">{mensagem}</span>
-              <figure className="passo-print"><figcaption className="rotulo">Espaço para o print do passo</figcaption></figure>
+              <PrintDoPasso print={PRINTS_DO_GUIA.url} />
             </div>
           </li>
         </ol>

@@ -128,6 +128,7 @@ a { color: var(--bl); text-decoration: none; }
 .campos-do-atalho dt { font-weight: 600; }
 .campos-do-atalho dd { margin: 4px 0 0; }
 .campos-do-atalho ul { padding-left: 18px; margin: 4px 0 0; }
+.passo-print img { display: block; width: 100%; height: auto; border-radius: 10px; }
 .passo-print {
   display: grid; place-items: center; min-height: 112px; margin: 12px 0 0; padding: 12px;
   border-radius: 14px; background: var(--sf2); color: var(--tx2); text-align: center;
