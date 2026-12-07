@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { CampoDinheiro } from '../componentes/CampoDinheiro';
+import { CamposDoCartao } from '../componentes/CamposDoCartao';
+import { rascunhoCompleto, type DatasDoCartao, type RascunhoDoCartao } from '../dominio/cartao';
 import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
 import type {
@@ -16,7 +18,9 @@ interface Props {
   categorias: readonly Categoria[];
   /** Da tabela de Parâmetros: base da estimativa de renda. */
   salarioMinimo: Centavos;
-  onConcluir: (respostas: RespostasDoOnboarding) => void;
+  /** Ainda sem cartão: inclui a pergunta opcional do cartão no fim. */
+  perguntarCartao?: boolean;
+  onConcluir: (respostas: RespostasDoOnboarding, cartao?: RascunhoDoCartao & DatasDoCartao) => void;
   onSair: () => void;
 }
 
@@ -122,8 +126,11 @@ function Pergunta({ linha1, linha2, children }: { linha1: string; linha2: string
   );
 }
 
-export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onSair }: Props) {
+export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao = false, onConcluir, onSair }: Props) {
   const [passo, setPasso] = useState(0);
+  const passos: readonly string[] = perguntarCartao ? [...PASSOS, 'Cartão'] : PASSOS;
+  const PASSO_DO_CARTAO = PASSOS.length;
+  const [cartao, setCartao] = useState<RascunhoDoCartao>({ nome: '', diaDeFechamento: null, diaDeVencimento: null });
   // Quem já respondeu antes (editando as respostas) pula as boas-vindas.
   const [boasVindasFeitas, setBoasVindasFeitas] = useState(Boolean(inicial));
   // Muda quando "não sei os juros" preenche 3%, para os campos de juros mostrarem o novo valor.
@@ -146,9 +153,10 @@ export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onS
     r.objetivos.length > 0
       && (!r.objetivos.includes('reserva') || r.temDependentes !== null)
       && (!r.objetivos.includes('investir') || (r.tolerancia !== null && r.prazo !== null && r.experiencia !== null)),
+    rascunhoCompleto(cartao),
   ][passo];
 
-  function concluir() {
+  function concluir(comCartao = false) {
     onConcluir({
       renda: { valor: renda, tipo: r.tipo, ultimosMeses: r.tipo === 'fixa' ? [] : r.ultimosMeses.filter((v): v is Centavos => v !== null && v > 0) },
       diaDoSalario: r.diaDoSalario ?? undefined,
@@ -167,10 +175,10 @@ export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onS
         ? ({ tolerancia: r.tolerancia, prazo: r.prazo, experiencia: r.experiencia } satisfies PerfilDeInvestidor) : undefined,
       estimado: r.estimado,
       respondidoEm: inicial?.respondidoEm ?? hoje(),
-    });
+    }, comCartao && rascunhoCompleto(cartao) ? cartao : undefined);
   }
 
-  const avancar = () => (passo === PASSOS.length - 1 ? concluir() : setPasso(passo + 1));
+  const avancar = () => (passo === passos.length - 1 ? concluir(passo === PASSO_DO_CARTAO) : setPasso(passo + 1));
   const voltar = () => (passo === 0 ? onSair() : setPasso(passo - 1));
   const mudarFixo = (id: string, parcial: Partial<FixoDeclarado>) => mudar({ fixos: r.fixos.map((f) => (f.id === id ? { ...f, ...parcial } : f)) });
   const mudarDivida = (id: string, parcial: Partial<Divida>) => mudar({ dividas: r.dividas.map((d) => (d.id === id ? { ...d, ...parcial } : d)) });
@@ -198,12 +206,12 @@ export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onS
     <main className="tela onboarding">
       <header className="onboarding-topo">
         <button type="button" className="botao-redondo" aria-label="Voltar" onClick={voltar}><Icone nome="voltar" /></button>
-        <span className="titulo">{PASSOS[passo]}</span>
-        <span className="num texto-2 contador-passos">{passo + 1}/{PASSOS.length}</span>
+        <span className="titulo">{passos[passo]}</span>
+        <span className="num texto-2 contador-passos">{passo + 1}/{passos.length}</span>
       </header>
-      <div className="progresso-passos" role="progressbar" aria-valuemin={1} aria-valuemax={PASSOS.length} aria-valuenow={passo + 1}
-        aria-label={`Pergunta ${passo + 1} de ${PASSOS.length}`}>
-        {PASSOS.map((p, i) => <div key={p} className={i <= passo ? 'feito' : ''} />)}
+      <div className="progresso-passos" role="progressbar" aria-valuemin={1} aria-valuemax={passos.length} aria-valuenow={passo + 1}
+        aria-label={`Pergunta ${passo + 1} de ${passos.length}`}>
+        {passos.map((p, i) => <div key={p} className={i <= passo ? 'feito' : ''} />)}
       </div>
       {passo === 0 && <img className="capi capi-onboarding" src={`${base}capi/capi-caderno.png`} alt="" />}
 
@@ -435,13 +443,23 @@ export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onS
             <p className="ajuda">Pode escolher vários. Eu coloco em ordem para você.</p>
           </Pergunta>
         )}
+
+        {passo === PASSO_DO_CARTAO && (
+          <Pergunta linha1="Você usa cartão" linha2="de crédito?">
+            <CamposDoCartao valor={cartao} onMudar={setCartao} />
+            <p className="ajuda">É opcional. Com as datas eu prevejo a fatura. Dá para cadastrar outros cartões depois, em Ajustes.</p>
+          </Pergunta>
+        )}
       </div>
 
       <div className="onboarding-rodape">
         <button type="button" className="botao-principal" disabled={!podeSeguir} onClick={avancar}>
-          {passo === PASSOS.length - 1 ? 'Ver meu diagnóstico' : 'Continuar'}
+          {passo === passos.length - 1 ? 'Ver meu diagnóstico' : 'Continuar'}
           <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
         </button>
+        {passo === PASSO_DO_CARTAO && (
+          <button type="button" className="link" style={{ marginTop: 8, width: '100%', textAlign: 'center' }} onClick={() => concluir(false)}>Pular, cadastro depois</button>
+        )}
       </div>
     </main>
   );

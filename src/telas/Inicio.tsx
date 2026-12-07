@@ -238,11 +238,11 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </button>
       )}
       {plano && !previsao && (
-        <section className="bloco-fatura" aria-label="Previsão de fatura">
-          <div className="fatura-topo"><span>Fatura prevista</span></div>
-          <p className="fatura-vazia" style={{ margin: '6px 0 0' }}>Com o dia de fechamento do cartão eu separo o que entra nesta fatura.</p>
-          <button type="button" className="chip-pequeno" onClick={onFatura}>informar datas do cartão</button>
-        </section>
+        <button type="button" className="bloco-fatura" onClick={onFatura} aria-label="Cadastrar o cartão para prever a fatura">
+          <span className="fatura-topo"><span>Fatura prevista</span></span>
+          <span className="fatura-vazia" style={{ display: 'block', margin: '6px 0 0' }}>Com o dia de fechamento do cartão eu separo o que entra nesta fatura.</span>
+          <span className="chip-pequeno" style={{ display: 'inline-flex', alignItems: 'center' }}>Cadastrar meu cartão</span>
+        </button>
       )}
 
       {plano && (

@@ -246,6 +246,10 @@ a { color: var(--bl); text-decoration: none; }
 .chips-livres { display: flex; flex-wrap: wrap; gap: 8px; }
 .link-estimar { align-self: flex-start; border: none; background: none; padding: 10px 8px; min-height: 44px; color: var(--bl); font-weight: 600; font-size: 15px; }
 .ajuda { margin: 0 8px; color: var(--tx2); font-size: 13px; }
+.passos-do-cartao { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.passos-do-cartao li { display: flex; flex-direction: column; gap: 6px; }
+.passos-do-cartao .rotulo { padding: 0 4px; font-size: 13px; }
+.passos-do-cartao .ajuda { margin: 0 4px; }
 .onboarding-rodape {
   position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 24px);
   width: min(398px, calc(100% - 32px));
