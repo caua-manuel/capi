@@ -188,7 +188,7 @@ export function Onboarding({ inicial, categorias, salarioMinimo, onConcluir, onS
             Começar
             <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
           </button>
-          <button type="button" className="link" style={{ marginTop: 8 }} onClick={() => navegar('backup')}>Já tenho um backup: importar</button>
+          <button type="button" className="link" style={{ marginTop: 8, width: 'auto' }} onClick={() => navegar('backup')}>Já tenho um backup: importar</button>
         </div>
       </main>
     );
