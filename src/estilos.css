@@ -74,7 +74,7 @@ a { color: var(--bl); text-decoration: none; }
   width: 40px; height: 40px; border-radius: 20px; background: #FFFFFF; color: #0D1730;
   display: flex; align-items: center; justify-content: center;
 }
-.botao-principal:disabled { opacity: .45; }
+.botao-principal:disabled, .botao-principal[aria-disabled="true"] { opacity: .45; }
 .botao-secundario {
   height: 64px; border-radius: 32px; border: none; width: 100%;
   background: var(--sf); color: var(--tx); font-weight: 600; font-size: 16px; box-shadow: var(--sh);
@@ -227,6 +227,8 @@ a { color: var(--bl); text-decoration: none; }
 }
 .linha-data { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; min-height: 44px; }
 .linha-data input { border: none; background: var(--sf2); border-radius: 14px; padding: 8px 12px; }
+.dica-categoria { padding: 0 4px; color: var(--bl); font-size: 13px; }
+.dica-para-salvar { margin: -4px 0 0; text-align: center; color: var(--tx2); font-size: 13px; }
 .botao-apagar {
   border: none; background: none; color: var(--bad); font-weight: 600; min-height: 44px;
   display: flex; align-items: center; justify-content: center; gap: 8px;

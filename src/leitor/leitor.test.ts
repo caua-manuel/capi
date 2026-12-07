@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lerLancamento } from './leitor';
+import { categoriaDeLojaParecida, lerLancamento } from './leitor';
 import { CATEGORIAS_PADRAO } from '../dominio/categorias';
 
 const ler = (texto: string, regras: Record<string, string> = {}) => lerLancamento(texto, CATEGORIAS_PADRAO, regras);
@@ -112,5 +112,31 @@ describe('Leitor de compra parcelada', () => {
 
   it('mantém a Categoria sugerida pela Loja', () => {
     expect(ler('farmácia 300 em 3x')).toMatchObject({ categoriaId: 'saude', parcelas: 3 });
+  });
+});
+
+describe('Loja aprendida parecida, no lançamento à mão', () => {
+  const regras = { 'padaria real ltda': 'comida-fora' };
+
+  it('casa quando o texto digitado é o começo do nome da Loja aprendida', () => {
+    expect(categoriaDeLojaParecida('Padaria Real', CATEGORIAS_PADRAO, regras)).toBe('comida-fora');
+  });
+
+  it('casa quando a Loja aprendida é o começo do texto digitado', () => {
+    expect(categoriaDeLojaParecida('Padaria Real Centro', CATEGORIAS_PADRAO, { 'padaria real': 'comida-fora' })).toBe('comida-fora');
+  });
+
+  it('não casa com pedaço de palavra nem com texto curto', () => {
+    expect(categoriaDeLojaParecida('Pad', CATEGORIAS_PADRAO, regras)).toBeNull();
+    expect(categoriaDeLojaParecida('Padaria Re', CATEGORIAS_PADRAO, regras)).toBeNull();
+    expect(categoriaDeLojaParecida('Pa', CATEGORIAS_PADRAO, { pa: 'mercado' })).toBeNull();
+  });
+
+  it('não decide quando Lojas parecidas têm Categorias diferentes', () => {
+    expect(categoriaDeLojaParecida('Padaria', CATEGORIAS_PADRAO, { 'padaria real': 'comida-fora', 'padaria sol': 'mercado' })).toBeNull();
+  });
+
+  it('ignora Regra de Categoria que não existe mais', () => {
+    expect(categoriaDeLojaParecida('Padaria Real', CATEGORIAS_PADRAO, { 'padaria real ltda': 'apagada' })).toBeNull();
   });
 });

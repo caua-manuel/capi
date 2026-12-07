@@ -15,7 +15,8 @@ import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
 import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
-import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
+import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
+import { chaveDaLoja } from './leitor/normalizar';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
@@ -490,21 +491,43 @@ export function App() {
     const noCartao = (l: Lancamento): Lancamento => (cartaoId && !l.cartaoId ? { ...l, cartaoId } : l);
     const lancamento = noCartao(gasto);
     const demais = outrasParcelas.map(noCartao);
+    const loja = chaveDaLoja(lancamento.loja);
+    const novo = !folha || folha.tipo === 'novo';
+    const salvo: GastoSalvo = {
+      lancamentos: [lancamento, ...demais],
+      regraAnterior: loja && Object.hasOwn(regras, loja) ? regras[loja] : undefined,
+      ...(pendenteAberto ? { pendente: pendenteAberto } : {}),
+    };
     if (pendenteAberto) {
       await salvarPendenteComoLancamento(pendenteAberto.id, lancamento, demais);
       await relerPendentes();
     } else {
       await salvarLancamentoERegra(lancamento, demais);
     }
+    // Fica na tela de onde veio; o aviso confirma e deixa desfazer.
+    if (novo) setGastoSalvo((atual) => ({ salvo, chave: (atual?.chave ?? 0) + 1 }));
     setFolha(null);
     await recarregar();
   }
+
+  const [gastoSalvo, setGastoSalvo] = useState<{ salvo: GastoSalvo; chave: number } | null>(null);
+  async function desfazerGasto() {
+    if (!gastoSalvo) return;
+    setGastoSalvo(null);
+    await desfazerGastoSalvo(gastoSalvo.salvo);
+    if (gastoSalvo.salvo.pendente) await relerPendentes();
+    await recarregar();
+  }
+  const expirarGastoSalvo = useCallback(() => setGastoSalvo(null), []);
 
   // Desfazer: guarda o que acabou de apagar por 5 segundos.
   const [apagados, setApagados] = useState<{ lista: Lancamento[]; chave: number } | null>(null);
   async function apagar(id: string) {
     const lista = await apagarComSeguintes(id);
-    if (lista.length > 0) setApagados((atual) => ({ lista, chave: (atual?.chave ?? 0) + 1 }));
+    if (lista.length > 0) {
+      setGastoSalvo(null);
+      setApagados((atual) => ({ lista, chave: (atual?.chave ?? 0) + 1 }));
+    }
     setFolha(null);
     await recarregar();
   }
@@ -680,7 +703,9 @@ export function App() {
           ? `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
           : `${salvamentos.itens.length} lançamentos salvos`}
         onDesfazer={() => void desfazerSalvamentos()} onExpirar={expirarSalvamentos} />}
-      {apagados && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
+      {gastoSalvo && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={gastoSalvo.chave} mensagem="Gasto salvo"
+        onDesfazer={() => void desfazerGasto()} onExpirar={expirarGastoSalvo} />}
+      {apagados && !salvamentos && !gastoSalvo && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
       {folhaAberta && (
         <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}

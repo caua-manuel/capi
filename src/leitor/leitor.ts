@@ -20,6 +20,23 @@ export function categoriaAprendida(loja: string, categorias: readonly Categoria[
   return id && categorias.some((c) => c.id === id) ? id : null;
 }
 
+/**
+ * No lançamento à mão, a Loja digitada pode ser só o começo do nome aprendido ("padaria real" e
+ * "PADARIA REAL LTDA"), ou o contrário. Casa por palavras inteiras e só decide se todas as Regras
+ * parecidas apontam para a mesma Categoria.
+ */
+export function categoriaDeLojaParecida(loja: string, categorias: readonly Categoria[], regras: RegrasDeEstabelecimento): string | null {
+  const chave = chaveDaLoja(loja);
+  if (chave.length < 3) return null;
+  const comeca = (longo: string, curto: string) => longo === curto || longo.startsWith(`${curto} `);
+  const achadas = new Set<string>();
+  for (const [aprendida, id] of Object.entries(regras)) {
+    if (aprendida.length < 3 || !categorias.some((c) => c.id === id)) continue;
+    if (comeca(aprendida, chave) || comeca(chave, aprendida)) achadas.add(id);
+  }
+  return achadas.size === 1 ? [...achadas][0]! : null;
+}
+
 const NUMERO = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?=\s|$)/i;
 
 function paraCentavos(bruto: string): Centavos {
