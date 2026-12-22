@@ -3,7 +3,8 @@ import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
 import type { DatasDoCartao, PrevisaoDeFatura, PrevisaoDoCartao } from '../motor/previsao';
-import type { CartoesDoUsuario } from '../dominio/cartao';
+import { rascunhoCompleto, type CartoesDoUsuario, type RascunhoDoCartao } from '../dominio/cartao';
+import { CamposDoCartao } from '../componentes/CamposDoCartao';
 import { Valor } from './discreto';
 import { nomeDaLoja, nomeDoMes } from './formato';
 import { navegar } from './rotas';
@@ -25,6 +26,8 @@ interface Props {
   evolucao?: EvolucaoDaFatura | null;
   categorias: readonly Categoria[];
   onSalvarCartao: (cartao: DatasDoCartao) => void;
+  /** Sem cartão: cria o primeiro (Principal e padrão). */
+  onCriarCartao: (rascunho: RascunhoDoCartao & DatasDoCartao) => void;
 }
 
 const dia = (v: string) => Math.min(31, Math.max(1, Number(v) || 1));
@@ -48,7 +51,24 @@ function FormCartao({ inicial, onSalvar }: { inicial?: DatasDoCartao; onSalvar: 
 }
 
 /** Tela de número: sem Capi (DESIGN.md). */
-export function Fatura({ previsao: total, previsoes, cartoes, selecionado, onSelecionar, evolucao, categorias, onSalvarCartao }: Props) {
+/** Sem cartão cadastrado: o passo guiado com nome, fechamento e vencimento. */
+function PrimeiroCartao({ onCriar }: { onCriar: Props['onCriarCartao'] }) {
+  const [r, setR] = useState<RascunhoDoCartao>({ nome: '', diaDeFechamento: null, diaDeVencimento: null });
+  const pronto = rascunhoCompleto(r);
+  return (
+    <section className="cartao" style={{ margin: 0 }} aria-labelledby="primeiro-cartao">
+      <h2 className="titulo" id="primeiro-cartao">Cadastre seu cartão de crédito</h2>
+      <p className="rotulo" style={{ margin: '2px 0 14px' }}>Três respostas e eu separo o que entra nesta fatura e o que fica para a próxima.</p>
+      <CamposDoCartao valor={r} onMudar={setR} />
+      <button type="button" className="botao-principal" style={{ marginTop: 18 }} disabled={!pronto} onClick={() => pronto && onCriar(r)}>
+        Salvar cartão
+        <span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span>
+      </button>
+    </section>
+  );
+}
+
+export function Fatura({ previsao: total, previsoes, cartoes, selecionado, onSelecionar, evolucao, categorias, onSalvarCartao, onCriarCartao }: Props) {
   const [editando, setEditando] = useState(false);
   const cartao = cartoes.cartoes.find((c) => c.id === cartoes.padrao);
   const varios = cartoes.cartoes.length > 1;
@@ -74,7 +94,7 @@ export function Fatura({ previsao: total, previsoes, cartoes, selecionado, onSel
             ))}
           </div>
         )}
-        {!cartao || (editando && !varios) ? (
+        {!cartao ? <PrimeiroCartao onCriar={onCriarCartao} /> : editando && !varios ? (
           <section className="cartao" style={{ margin: 0 }}>
             <h2 className="titulo">Datas do seu cartão</h2>
             <p className="rotulo" style={{ margin: '2px 0 10px' }}>Com o dia de fechamento eu separo o que entra nesta fatura e o que fica para a próxima.</p>
