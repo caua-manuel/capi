@@ -60,6 +60,18 @@ Um pagamento que a ponte do Atalho do Apple Pay guarda por até 48 horas, até o
 Um dos três baldes da regra 50-30-20: Essencial, Estilo de vida, Guardar/quitar.
 _Evitar_: tipo, macro-categoria
 
+**Limite da Fatura**:
+Quanto a Fatura pode custar num ciclo: a renda menos os Fixos fora do cartão, as parcelas de Dívidas, os Anuais e o que o Usuário quer guardar. O Capi sugere e o Usuário confirma.
+_Evitar_: orçamento, limite do cartão (o limite de crédito do banco)
+
+**Valor da semana**:
+A parte do Limite da Fatura que cabe aos dias da semana, de segunda a domingo ou até a Fatura fechar. É o número principal do Capi. O que sobra dele é o **Resta**.
+_Evitar_: saldo, limite semanal
+
+**Folga**:
+O que sobra do Limite da Fatura além do ritmo do ciclo. Aparece à parte e não aumenta as semanas seguintes.
+_Evitar_: sobra (a Sobra é do Diagnóstico), saldo extra
+
 **Teto**:
 O limite de gasto de uma Categoria num Mês do plano.
 _Evitar_: limite, orçamento da categoria

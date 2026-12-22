@@ -32,12 +32,6 @@ describe('Avisos', () => {
     expect(r.avisos).toContainEqual(expect.objectContaining({ tipo: 'teto-estourado', categoriaId: 'delivery', excesso: 5600 }));
   });
 
-  it('ritmo diário: gasto do mês acima da linha ideal mostra o quanto por dia', () => {
-    // Limite 1.920; no dia 10 de 31 a linha ideal é ~619
-    const r = rodar(ana, { lancamentos: [gasto(100000, 'compras', '2026-12-03')] });
-    expect(r.avisos).toContainEqual(expect.objectContaining({ tipo: 'ritmo-diario', porDia: r.plano.porDia }));
-  });
-
   it('assinatura chegando: 2 dias antes da cobrança prevista', () => {
     const faturas = [fatura('2026-11-05', [linha('2026-10-12', 'PRIME VIDEO', 1990)]), fatura('2026-12-05', [linha('2026-11-12', 'PRIME VIDEO', 1990)])];
     expect(rodar(ana, { faturas }).avisos).toContainEqual(expect.objectContaining({ tipo: 'assinatura-chegando', loja: 'PRIME VIDEO', valor: 1990, data: '2026-12-12' }));
@@ -58,10 +52,10 @@ describe('Avisos', () => {
     expect(tipos(rodar(ana, { ultimaAbertura: '2026-12-05' }))).not.toContain('sumiu');
   });
 
-  const variosGatilhos = [...historico, ...tresMeses(20000, 'lazer'), gasto(25600, 'delivery', '2026-12-05'), gasto(17000, 'lazer', '2026-12-06'), gasto(90000, 'compras', '2026-12-06')];
+  const variosGatilhos = [...historico, ...tresMeses(20000, 'lazer'), gasto(25600, 'delivery', '2026-12-05'), gasto(17000, 'lazer', '2026-12-06'), gasto(90000, 'compras', '2026-12-08')];
 
   it('escolhe por prioridade: estourado antes de 80% e antes do ritmo', () => {
-    expect(tipos(rodar(ana, { lancamentos: variosGatilhos })).slice(0, 3)).toEqual(['teto-estourado', 'teto-80', 'ritmo-diario']);
+    expect(tipos(rodar(ana, { lancamentos: variosGatilhos })).slice(0, 3)).toEqual(['teto-estourado', 'teto-80', 'ritmo-da-semana']);
   });
 
   it('no máximo 3 Avisos novos por semana', () => {

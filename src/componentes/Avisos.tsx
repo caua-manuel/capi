@@ -15,8 +15,10 @@ function textoDoAviso(a: Aviso, nome: (id: string) => string, hoje: string): Rea
       return <><b>Passou <Valor centavos={a.excesso} /> em {nome(a.categoriaId)}.</b> Dá para ajustar de outra categoria.</>;
     case 'teto-80':
       return <><b>{nome(a.categoriaId)}: <Valor centavos={a.gasto} /> de <Valor centavos={a.teto} />.</b> Faltam {a.diasRestantes} dias.</>;
-    case 'ritmo-diario':
-      return <>Para fechar no plano: até <Valor centavos={a.porDia} />/dia nesta semana.</>;
+    case 'ritmo-da-semana':
+      return a.resta > 0
+        ? <>A semana vai rápido: restam <Valor centavos={a.resta} semCentavos />, cerca de <Valor centavos={a.porDia} semCentavos /> por dia.</>
+        : <>O valor desta semana acabou. A próxima já vem ajustada.</>;
     case 'assinatura-chegando': {
       const dias = Math.round((Date.parse(a.data) - Date.parse(hoje)) / 86400000);
       return <>{diasAte(dias)}: {a.loja} <Valor centavos={a.valor} />. Ainda usa?</>;
@@ -26,9 +28,9 @@ function textoDoAviso(a: Aviso, nome: (id: string) => string, hoje: string): Rea
     case 'meta-perto':
       return <>{a.nome} em {a.marco}%. Faltam <Valor centavos={a.falta} />.</>;
     case 'sumiu':
-      return a.aindaPodeGastar >= 0
-        ? <>Sua semana em 1 minuto: ainda dá para gastar <Valor centavos={a.aindaPodeGastar} /> no mês.</>
-        : <>Sua semana em 1 minuto: o mês passou <Valor centavos={-a.aindaPodeGastar} /> do plano. Bora ajustar a próxima semana.</>;
+      return a.resta >= 0
+        ? <>Sua semana em 1 minuto: restam <Valor centavos={a.resta} semCentavos />.</>
+        : <>Sua semana em 1 minuto: passou <Valor centavos={-a.resta} semCentavos />. A próxima já vem ajustada.</>;
   }
 }
 

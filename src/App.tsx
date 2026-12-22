@@ -21,7 +21,9 @@ import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
 import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
 import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
-import { calcular, type EntradaDoMotor } from './motor';
+import { calcular, informarFatura, type EntradaDoMotor } from './motor';
+import type { AjusteDaFatura, LimiteDaFatura } from './dominio/limiteDaFatura';
+import { informarLimite } from './motor/semana';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
 import { PossoComprar } from './telas/PossoComprar';
 import { somarDias, somarMeses } from './motor/datas';
@@ -206,6 +208,9 @@ export function App() {
   }
   const [ajustesDoPlano, setAjustesDoPlano] = useState<AjustesDoPlano>({ cortes: {} });
   useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
+  // O Limite da Fatura confirmado e as diferenças informadas entre o banco e o Capi.
+  const [limitesDaFatura, setLimitesDaFatura] = useState<LimiteDaFatura[]>([]);
+  const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
   const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
   // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
   const [ultimaAbertura, setUltimaAbertura] = useState<string | undefined>();
@@ -220,11 +225,14 @@ export function App() {
   }, []);
 
   const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push] = await Promise.all([
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
       lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
+      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'),
     ]);
+    setLimitesDaFatura(limites ?? []);
+    setAjustesDaFatura(ajustes ?? []);
     setLancamentos(lista);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
@@ -341,8 +349,9 @@ export function App() {
     return {
       hoje: dataDeHoje, onboarding, fixos,
       categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, ajustesDoPlano,
+      limitesDaFatura, ajustesDaFatura,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
@@ -362,7 +371,7 @@ export function App() {
   const [capiSalva, setCapiSalva] = useState<{ data: string; capi: CapiDoDia } | null | undefined>(undefined);
   useEffect(() => { void lerAjuste<{ data: string; capi: CapiDoDia }>('capi-do-dia').then((s) => setCapiSalva(s ?? null)); }, []);
   const capiCalculada = useMemo(
-    () => (saida ? capiDoDia({ hoje: hoje(), avisos: saida.avisos, aindaPodeGastar: saida.plano.aindaPodeGastar }) : null),
+    () => (saida ? capiDoDia({ hoje: hoje(), avisos: saida.avisos, restaNaSemana: saida.semana.resta }) : null),
     [saida],
   );
   useEffect(() => {
@@ -453,6 +462,17 @@ export function App() {
     setFixos(sincronizados);
     setOnboarding(respostas);
     navegar('diagnostico', true);
+  }
+
+  async function acertarSemana(limite: number, valorNoBanco: number | null) {
+    if (entradaDoMotor && cartao && valorNoBanco !== null) {
+      const novos = informarFatura(entradaDoMotor, cartao.id, valorNoBanco, crypto.randomUUID());
+      await gravarAjuste('ajustes-da-fatura', novos);
+      setAjustesDaFatura(novos);
+    }
+    const limites = informarLimite(limitesDaFatura, limite, hoje());
+    await gravarAjuste('limites-da-fatura', limites);
+    setLimitesDaFatura(limites);
   }
 
   async function criarCategoria(nome: string, grupo: Grupo): Promise<string> {
@@ -704,7 +724,7 @@ export function App() {
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          gastoHoje={saida?.gastoHoje ?? null} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}

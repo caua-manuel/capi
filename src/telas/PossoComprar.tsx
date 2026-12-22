@@ -15,7 +15,7 @@ interface Props {
   onEsperar24h: (descricao: string, compra: Compra) => void;
 }
 
-const TITULO: Record<Veredito, string> = { cabe: 'Cabe no plano', aperta: 'Cabe, mas aperta', 'nao-cabe': 'Não cabe este mês' };
+const TITULO: Record<Veredito, string> = { cabe: 'Cabe no plano', aperta: 'Cabe, mas aperta', 'nao-cabe': 'Não cabe neste ciclo' };
 const CLASSE: Record<Veredito, string> = { cabe: 'estado-ok', aperta: 'estado-atencao', 'nao-cabe': 'estado-ruim' };
 
 /** Tela de número: sem Capi (DESIGN.md). */
@@ -67,8 +67,12 @@ export function PossoComprar({ entrada, categorias, onEsperar24h }: Props) {
                   </li>
                 )}
                 <li>
-                  <span>Ainda pode gastar no mês</span>
-                  <span className="num"><Valor centavos={resposta.limite.aindaDepois} /></span>
+                  <span>{resposta.semana.restaDepois >= 0 ? 'Resta nesta semana' : 'Passa da semana em'}</span>
+                  <span className="num"><Valor centavos={Math.abs(resposta.semana.restaDepois)} /></span>
+                </li>
+                <li>
+                  <span>{resposta.limite.aindaDepois >= 0 ? 'Resta do Limite da Fatura' : 'Passa do Limite da Fatura em'}</span>
+                  <span className="num"><Valor centavos={Math.abs(resposta.limite.aindaDepois)} /></span>
                 </li>
                 {resposta.previsao && (
                   <li>
