@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "icones": "node scripts/gerar-icones.mjs",
-    "test:largura": "node scripts/verificar-largura.mjs"
+    "test:largura": "node scripts/verificar-largura.mjs",
+    "test:atualizacao": "npm run build && node scripts/verificar-atualizacao.mjs"
   },
   "dependencies": {
     "idb": "^8.0.4",

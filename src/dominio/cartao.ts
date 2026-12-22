@@ -65,3 +65,31 @@ export function novoCartaoDaFatura(
     diaDeFechamento: Number(f.fechamento.slice(8, 10)), diaDeVencimento: Number(f.vencimento.slice(8, 10)),
   };
 }
+
+/** O cartão sendo cadastrado: os dias ficam nulos até a pessoa responder. */
+export interface RascunhoDoCartao {
+  nome: string;
+  diaDeFechamento: number | null;
+  diaDeVencimento: number | null;
+}
+
+const diaDoMes = (d: number | null): d is number => d !== null && Number.isInteger(d) && d >= 1 && d <= 31;
+
+/** Pronto para salvar: os dois dias entre 1 e 31. O nome é opcional. */
+export function rascunhoCompleto(r: RascunhoDoCartao): r is RascunhoDoCartao & DatasDoCartao {
+  return diaDoMes(r.diaDeFechamento) && diaDoMes(r.diaDeVencimento);
+}
+
+/**
+ * Inclui um cartão cadastrado à mão. O primeiro é o Principal (recebe os gastos de antes) e vira o
+ * Cartão padrão; sem nome, chama-se "Principal". Os seguintes ganham id novo e não mudam o padrão.
+ */
+export function incluirCartao(
+  r: RascunhoDoCartao & DatasDoCartao, banco: Banco, c: CartoesDoUsuario, gerarId: () => string,
+): CartoesDoUsuario {
+  const primeiro = c.cartoes.length === 0;
+  const id = primeiro ? ID_DO_CARTAO_PRINCIPAL : gerarId();
+  const nome = r.nome.trim() || (primeiro ? 'Principal' : 'Cartão');
+  const cartao: Cartao = { id, nome, banco, diaDeFechamento: r.diaDeFechamento, diaDeVencimento: r.diaDeVencimento };
+  return { cartoes: [...c.cartoes, cartao], padrao: c.padrao ?? id };
+}
