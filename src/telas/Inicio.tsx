@@ -312,7 +312,7 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
                 <button type="button" className="item-lancamento" onClick={() => onEditar(l)}>
                   <span className="item-texto">
                     <span className="item-loja">{nomeDaLoja(l.loja)}</span>
-                    <span className="rotulo">{nomeDaCategoria(l.categoriaId)} · {rotuloDaData(l.data)}</span>
+                    <span className="rotulo">{l.semCategoria ? <span className="escolher-categoria">Escolher Categoria</span> : nomeDaCategoria(l.categoriaId)} · {rotuloDaData(l.data)}</span>
                   </span>
                   <span className="num item-valor"><Valor centavos={l.valor} /></span>
                 </button>

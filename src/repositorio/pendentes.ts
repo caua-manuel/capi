@@ -1,10 +1,10 @@
 import type { Lancamento } from '../dominio/lancamento';
 import type { PendenteDoAtalho } from '../dominio/pendente';
-import { CATEGORIAS_PADRAO } from '../dominio/categorias';
+import { CATEGORIAS_PADRAO, ID_OUTROS } from '../dominio/categorias';
 import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
 
-export const CHAVE_SALVAR_LOJAS_CONHECIDAS = 'salvar-lojas-conhecidas';
+export const CHAVE_SALVAR_SOZINHO = 'salvar-lojas-conhecidas';
 
 export interface SalvamentoAutomatico {
   pendente: PendenteDoAtalho & { ordem: number };
@@ -59,15 +59,20 @@ export async function salvarPendenteComoLancamento(id: string, lancamento: Lanca
     if (await pendentes.getKey(id) === undefined) return;
     const lancamentos = tx.objectStore('lancamentos');
     for (const parcela of [lancamento, ...demais]) await lancamentos.add(parcela);
-    const loja = chaveDaLoja(lancamento.loja);
+    const loja = lancamento.semCategoria ? '' : chaveDaLoja(lancamento.loja);
     if (loja) await tx.objectStore('regras').put(lancamento.categoriaId, loja);
     await tx.objectStore('pendentesResolvidos').put(resolvido(id));
     await pendentes.delete(id);
   })()]);
 }
 
-/** Salva sozinhos os Pendentes de Loja conhecida. `cartaoDoPendente` diz em que cartão cada um entra. */
-export async function salvarLojasConhecidas(data: string, cartaoDoPendente: (p: PendenteDoAtalho) => string | null = () => null): Promise<SalvamentoAutomatico[]> {
+/**
+ * Salva sozinhos os Pendentes: a Loja conhecida com a Categoria dela, a nova com a sugerida ou sem Categoria.
+ * `cartaoDoPendente` diz em que cartão cada um entra. Os desfeitos esperam a revisão.
+ */
+export async function salvarPendentesSozinho(
+  data: string, cartaoDoPendente: (p: PendenteDoAtalho) => string | null = () => null, sugerir: (loja: string) => string | null = () => null,
+): Promise<SalvamentoAutomatico[]> {
   const db = await abrirBanco();
   const tx = db.transaction(['ajustes', 'categorias', 'regras', 'pendentes', 'pendentesResolvidos', 'lancamentos'], 'readwrite');
   const pendentes = tx.objectStore('pendentes');
@@ -76,15 +81,15 @@ export async function salvarLojasConhecidas(data: string, cartaoDoPendente: (p: 
   const regras = tx.objectStore('regras');
   const salvos: SalvamentoAutomatico[] = [];
   await Promise.all([tx.done, (async () => {
-    if (await tx.objectStore('ajustes').get(CHAVE_SALVAR_LOJAS_CONHECIDAS) === false) return;
+    if (await tx.objectStore('ajustes').get(CHAVE_SALVAR_SOZINHO) === false) return;
     const categorias = new Set([...CATEGORIAS_PADRAO.map((c) => c.id), ...await tx.objectStore('categorias').getAllKeys()]);
     for (const pendente of await pendentes.index('por-ordem').getAll()) {
       const loja = chaveDaLoja(pendente.loja);
-      if (pendente.revisar || !loja) continue;
-      const categoriaId = await regras.get(loja);
-      if (!categoriaId || !categorias.has(categoriaId)) continue;
+      if (pendente.revisar) continue;
+      const aprendida = loja ? await regras.get(loja) : undefined;
+      const categoriaId = aprendida && categorias.has(aprendida) ? aprendida : sugerir(pendente.loja);
       const lancamento: Lancamento = {
-        id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId,
+        id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId: categoriaId ?? ID_OUTROS, ...(categoriaId ? {} : { semCategoria: true }),
         data, origem: 'applepay', criadoEm: new Date().toISOString(),
       };
       const cartaoId = cartaoDoPendente(pendente);

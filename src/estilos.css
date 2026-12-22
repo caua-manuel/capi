@@ -222,7 +222,6 @@ a { color: var(--bl); text-decoration: none; }
 }
 .linha-data { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; min-height: 44px; }
 .linha-data input { border: none; background: var(--sf2); border-radius: 14px; padding: 8px 12px; }
-.dica-categoria { padding: 0 4px; color: var(--bl); font-size: 13px; }
 .dica-para-salvar { margin: -4px 0 0; text-align: center; color: var(--tx2); font-size: 13px; }
 .botao-apagar {
   border: none; background: none; color: var(--bad); font-weight: 600; min-height: 44px;
@@ -517,3 +516,5 @@ a { color: var(--bl); text-decoration: none; }
 .linha-conferir > .titulo { flex: 1; font-size: 15px; }
 .linha-conferir > svg { flex: none; color: var(--bl); }
 .linha-com-acao { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+
+.escolher-categoria { display: inline-block; padding: 2px 8px; border-radius: 10px; background: var(--blsf); color: var(--bl); font-weight: 600; }

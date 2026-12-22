@@ -25,12 +25,13 @@ export interface Checkin {
   livrePorCategoria: CategoriaNoCheckin[];
   /** Semanas seguidas dentro do Plano, contando só semanas com Lançamentos. */
   semanasNoPlano: number;
-  /** Gastos do Apple Pay dos últimos 7 dias que ficaram em Outros, para confirmar. */
+  /** Gastos do último mês sem Categoria e os do Apple Pay da semana que ficaram em Outros. */
   semCategoria: Lancamento[];
 }
 
 const DIAS_DO_MES_NA_SEMANA = 30;
 const SEMANAS_MAXIMAS = 52;
+const DIAS_PARA_ESCOLHER = 31;
 
 const diaDaSemana = (data: string) => new Date(`${data}T12:00:00Z`).getUTCDay();
 
@@ -68,7 +69,10 @@ export function fazerCheckin(e: EntradaDoMotor): Checkin {
     return { categoriaId: t.categoriaId, restante, livreAteDomingo: Math.min(restante, parte), uso: t.uso, estado: t.estado };
   }).sort((a, b) => b.uso - a.uso);
 
-  const semCategoria = e.lancamentos.filter((l) => l.origem === 'applepay' && l.categoriaId === 'outros' && diferencaEmDias(l.data, e.hoje) >= 0 && diferencaEmDias(l.data, e.hoje) < 7);
+  const semCategoria = e.lancamentos.filter((l) => {
+    const dias = diferencaEmDias(l.data, e.hoje);
+    return dias >= 0 && (l.semCategoria ? dias <= DIAS_PARA_ESCOLHER : l.origem === 'applepay' && l.categoriaId === 'outros' && dias < 7);
+  });
 
   return {
     diasAteDomingo, domingo, semana,

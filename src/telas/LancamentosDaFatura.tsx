@@ -91,7 +91,7 @@ export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar, ca
                         <button type="button" className="item-lancamento" onClick={() => onEditar(l)}>
                           <span className="item-texto">
                             <span className="item-loja">{!loja || loja === 'Sem nome' ? 'Sem loja' : loja}</span>
-                            <span className="rotulo">{nomeDaCategoria(l.categoriaId)}</span>
+                            <span className="rotulo">{l.semCategoria ? <span className="escolher-categoria">Escolher Categoria</span> : nomeDaCategoria(l.categoriaId)}</span>
                             <span className="rotulo">
                               <time dateTime={l.data}>{dataCurta(l.data)}</time> · {origens[l.origem]}
                               {l.parcela && ` · Parcela ${l.parcela.atual}/${l.parcela.total}`}

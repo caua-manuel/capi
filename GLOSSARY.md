@@ -46,6 +46,10 @@ _Evitar_: transação, despesa, gasto (como termo técnico)
 A classe de um Lançamento, que pertence a um Grupo. Existem 17 padrão (Mercado, Delivery, Comida fora, Transporte por app, Combustível, Transporte, Compras online, Compras, Lazer, Assinaturas, Saúde, Treino, Educação, Casa e contas, Cuidados pessoais, Pix para pessoas, Outros), que podem ser escondidas mas não apagadas, e as que o Usuário cria.
 _Evitar_: tag, etiqueta
 
+**Sem Categoria**:
+Um Lançamento que já conta no Valor da semana e ainda espera o Usuário escolher a Categoria. Até lá, soma em Outros e não ensina a Loja.
+_Evitar_: pendente (esse é o pagamento na ponte), não categorizado
+
 **Loja**:
 O estabelecimento de um Lançamento (iFood, Uber). Nunca é uma Categoria.
 _Evitar_: merchant, comerciante
@@ -54,7 +58,7 @@ _Evitar_: merchant, comerciante
 O segredo aleatório criado no Capi instalado para autorizar as chamadas à ponte do Atalho do Apple Pay. Só o aparelho guarda o código. A ponte identifica a inscrição de push pelo hash SHA-256.
 
 **Pendente**:
-Um pagamento que a ponte do Atalho do Apple Pay guarda por até 48 horas, até o Capi confirmar a gravação no aparelho. No Capi, fica na fila até o Usuário confirmar a Categoria e salvar o Lançamento ou tocar em Descartar.
+Um pagamento que a ponte do Atalho do Apple Pay guarda por até 48 horas, até o Capi confirmar a gravação no aparelho. Ao chegar no Capi, vira Lançamento sozinho; se a Loja for nova, espera a Categoria. Com essa opção desligada ou depois de Desfazer, fica na fila até o Usuário salvar ou tocar em Descartar.
 
 **Grupo**:
 Um dos três baldes da regra 50-30-20: Essencial, Estilo de vida, Guardar/quitar.

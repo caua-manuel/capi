@@ -12,6 +12,8 @@ export interface Lancamento {
   valor: Centavos;
   loja: string;
   categoriaId: string;
+  /** A pessoa ainda não escolheu a Categoria. Enquanto isso, o gasto conta em Outros. */
+  semCategoria?: true;
   /** Data da compra, AAAA-MM-DD. */
   data: string;
   origem: OrigemDoLancamento;
@@ -25,4 +27,10 @@ export interface Lancamento {
   compraId?: string;
   /** Cartão em que foi pago. Ausente: o cartão padrão. */
   cartaoId?: string;
+}
+
+/** O Lançamento com a Categoria escolhida: deixa de esperar. */
+export function comCategoria(lancamento: Lancamento, categoriaId: string): Lancamento {
+  const { semCategoria: _esperava, ...resto } = lancamento;
+  return { ...resto, categoriaId };
 }
