@@ -3,6 +3,7 @@ import { diferencaEmDias, somarDias } from './datas';
 import type { Centavos } from './dinheiro';
 import { calcular, type EntradaDoMotor } from './index';
 import type { EstadoDoTeto } from './plano';
+import type { ValorDaSemana } from './semana';
 
 export interface CategoriaNoCheckin {
   categoriaId: string;
@@ -19,8 +20,8 @@ export interface Checkin {
   diasAteDomingo: number;
   /** Fim da semana (domingo), AAAA-MM-DD. */
   domingo: string;
-  aindaPodeGastar: Centavos;
-  porDia: Centavos;
+  /** O mesmo número do Início. */
+  semana: ValorDaSemana;
   livrePorCategoria: CategoriaNoCheckin[];
   /** Semanas seguidas dentro do Plano, contando só semanas com Lançamentos. */
   semanasNoPlano: number;
@@ -56,7 +57,7 @@ function semanasSeguidas(hoje: string, lancamentos: readonly Lancamento[], limit
 
 /** O Check-in de domingo: quanto ainda pode gastar até domingo por Categoria e a sequência de semanas. */
 export function fazerCheckin(e: EntradaDoMotor): Checkin {
-  const { plano } = calcular(e);
+  const { plano, semana } = calcular(e);
   const diasAteDomingo = (7 - diaDaSemana(e.hoje)) % 7;
   const domingo = somarDias(e.hoje, diasAteDomingo);
   const diasRestantesNoMes = Math.max(1, plano.diasRestantes);
@@ -70,7 +71,7 @@ export function fazerCheckin(e: EntradaDoMotor): Checkin {
   const semCategoria = e.lancamentos.filter((l) => l.origem === 'applepay' && l.categoriaId === 'outros' && diferencaEmDias(l.data, e.hoje) >= 0 && diferencaEmDias(l.data, e.hoje) < 7);
 
   return {
-    diasAteDomingo, domingo, aindaPodeGastar: plano.aindaPodeGastar, porDia: plano.porDia,
+    diasAteDomingo, domingo, semana,
     livrePorCategoria, semanasNoPlano: semanasSeguidas(e.hoje, e.lancamentos, plano.limiteDoMes), semCategoria,
   };
 }

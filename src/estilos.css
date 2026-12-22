@@ -325,7 +325,6 @@ a { color: var(--bl); text-decoration: none; }
 .fatura-coluna .valor { font-size: 19px; font-weight: 600; margin-top: 4px; letter-spacing: -0.03em; white-space: nowrap; line-height: 1.2; }
 .fatura-coluna .valor-longo { font-size: 16px; }
 .fatura-coluna .valor-enorme { font-size: 13px; }
-.hero-longo .hero-arte { opacity: .22; }
 .fatura-coluna .situacao { font-size: 11px; color: var(--tx3); min-height: 14px; }
 .fatura-coluna .situacao.atencao { color: var(--warn); font-weight: 600; }
 .fatura-coluna .situacao.ruim { color: var(--bad); font-weight: 600; }
@@ -367,10 +366,13 @@ a { color: var(--bl); text-decoration: none; }
 .hero-calculo summary::-webkit-details-marker { display: none; }
 .hero-calculo summary > span { display: block; }
 .hero-calculo summary > .hero-chips { display: flex; }
-.hero-dia-do-salario { width: auto; margin-top: 4px; color: var(--herodestaque); }
+.hero-link { width: auto; margin-top: 8px; min-height: 44px; color: var(--herodestaque); text-align: left; }
+.barra-da-semana { height: 6px; margin-top: 14px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.barra-da-semana > span { display: block; height: 6px; border-radius: 3px; background: var(--herodestaque); }
+.barra-da-semana > .passou { background: #FFFFFF; }
 .conta-do-dia { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--herotx2); }
 .conta-do-dia > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
-.conta-do-dia dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.conta-do-dia dd { margin: 0; text-align: right; white-space: nowrap; }
 .atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .atalho { display: flex; flex-direction: column; align-items: center; gap: 8px; border: none; background: none; padding: 0; color: var(--tx); font-size: 12px; font-weight: 500; text-align: center; line-height: 1.25; }
 .atalho:disabled { opacity: .5; cursor: default; }

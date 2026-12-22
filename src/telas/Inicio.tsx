@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Categoria } from '../dominio/categorias';
 import type { Lancamento } from '../dominio/lancamento';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
 import type { Plano } from '../motor/plano';
-import type { GastoAteOSalario } from '../motor/salario';
+import type { ValorDaSemana } from '../motor/semana';
+import { AcertarSemana, CartaoDaSemana } from './CartaoDaSemana';
 import type { PrevisaoDeFatura } from '../motor/previsao';
 import type { Aviso } from '../motor/avisos';
 import type { CompraEmEspera } from '../motor/compra';
@@ -26,7 +27,11 @@ interface Props {
   onMontarPlano: () => void;
   /** Plano do Motor, quando o Onboarding já foi respondido. */
   plano: Plano | null;
-  gastoHoje: GastoAteOSalario | null;
+  /** O número principal. Nulo antes do Onboarding. */
+  semana: ValorDaSemana | null;
+  nomeDoCartao?: string;
+  /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
+  onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
   onMetas: () => void;
@@ -88,28 +93,6 @@ function ArteDoCartao() {
   );
 }
 
-function CalculoDeHoje({ gasto }: { gasto: GastoAteOSalario }) {
-  const dia = gasto.proximoSalario;
-  return (
-    <details className={gasto.porDia >= 1_000_000 ? 'cartao-destaque hero hero-longo hero-calculo' : 'cartao-destaque hero hero-calculo'}>
-      <summary>
-        <ArteDoCartao />
-        <span className="sub">Quanto posso gastar hoje</span>
-        <span className="num numero-hero"><Valor centavos={gasto.porDia} /></span>
-        <span className="sub">{gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'} até o salário de {dia.slice(8, 10)}/{dia.slice(5, 7)}</span>
-        <span className="hero-chips"><span>Ver cálculo</span></span>
-      </summary>
-      <dl className="conta-do-dia">
-        <div><dt>Renda do mês</dt><dd className="num"><Valor centavos={gasto.renda} /></dd></div>
-        <div><dt>Menos Fixos</dt><dd className="num"><Valor centavos={gasto.fixos} /></dd></div>
-        <div><dt>Menos Aportes das Metas</dt><dd className="num"><Valor centavos={gasto.aportes} /></dd></div>
-        <div><dt>Menos o que já foi gasto</dt><dd className="num"><Valor centavos={gasto.jaGasto} /></dd></div>
-        <div><dt>Disponível para dividir por {gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'}</dt><dd className="num"><Valor centavos={gasto.restante} /></dd></div>
-      </dl>
-    </details>
-  );
-}
-
 function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; rotulo: ReactNode; azul?: boolean; onClick?: () => void; aria: string }) {
   return (
     <button type="button" className="atalho" disabled={!onClick} onClick={onClick} aria-label={onClick ? aria : `${aria} (em breve)`}>
@@ -119,8 +102,9 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, gastoHoje, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
+  const [acertando, setAcertando] = useState(false);
   const total = lancamentos.reduce((soma, l) => soma + l.valor, 0);
   const nomeDaCategoria = (id: string) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
   const base = import.meta.env.BASE_URL;
@@ -166,18 +150,14 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </button>
       </div>
 
-      {gastoHoje ? <CalculoDeHoje gasto={gastoHoje} /> : plano ? (
-        <section className={Math.abs(plano.aindaPodeGastar) >= 1_000_000 ? 'cartao-destaque hero hero-longo' : 'cartao-destaque hero'} aria-label="Quanto ainda pode gastar">
-          <ArteDoCartao />
-          <div className="sub">Ainda pode gastar</div>
-          <div className="num numero-hero"><Valor centavos={plano.aindaPodeGastar} semCentavos /></div>
-          <div className="sub" style={{ marginTop: 2 }}>de <span className="num"><Valor centavos={plano.limiteDoMes} semCentavos /></span> em {nomeDoMesAtual}</div>
-          <div className="hero-chips">
-            <span className="num claro"><Valor centavos={plano.porDia} semCentavos />/dia</span>
-            <span>{plano.diasRestantes === 1 ? 'último dia' : `${plano.diasRestantes} dias`}</span>
-          </div>
-          <button type="button" className="link hero-dia-do-salario" onClick={onMontarPlano}>Informar dia do salário</button>
-        </section>
+      {semana ? (
+        <>
+          <CartaoDaSemana semana={semana} onAcertar={() => setAcertando(true)} />
+          {(acertando || !semana.limiteConfirmado) && (
+            <AcertarSemana semana={semana} nomeDoCartao={nomeDoCartao} onFechar={acertando ? () => setAcertando(false) : undefined}
+              onSalvar={async (limite, valorNoBanco) => { await onAcertarSemana(limite, valorNoBanco); setAcertando(false); }} />
+          )}
+        </>
       ) : (
         <section className="cartao-destaque hero">
           <ArteDoCartao />

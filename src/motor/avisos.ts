@@ -1,9 +1,10 @@
 import type { RespostasDoOnboarding } from '../dominio/onboarding';
-import { dataNoMes, diasNoMes, diferencaEmDias, mesDaData, mesesCompletosEntre, somarMeses } from './datas';
+import { dataNoMes, diferencaEmDias, mesDaData, mesesCompletosEntre, somarMeses } from './datas';
 import type { Centavos } from './dinheiro';
 import type { PlanoDasMetas } from './metas';
 import type { Plano } from './plano';
 import type { Recorrente } from './recorrentes';
+import type { ValorDaSemana } from './semana';
 
 /** Um Aviso já mostrado, para respeitar o limite de 3 por semana. */
 export interface AvisoMostrado {
@@ -16,11 +17,11 @@ type Base = { chave: string; prioridade: number };
 export type Aviso = Base & (
   | { tipo: 'teto-estourado'; categoriaId: string; excesso: Centavos }
   | { tipo: 'teto-80'; categoriaId: string; gasto: Centavos; teto: Centavos; diasRestantes: number }
-  | { tipo: 'ritmo-diario'; porDia: Centavos }
+  | { tipo: 'ritmo-da-semana'; resta: Centavos; porDia: Centavos; ate: string }
   | { tipo: 'assinatura-chegando'; loja: string; valor: Centavos; data: string }
   | { tipo: 'anual-chegando'; nome: string; valor: Centavos; data: string; caixinha: Centavos }
   | { tipo: 'meta-perto'; metaId: string; nome: string; marco: number; falta: Centavos }
-  | { tipo: 'sumiu'; aindaPodeGastar: Centavos }
+  | { tipo: 'sumiu'; resta: Centavos }
 );
 
 // Regras do motor-financeiro.md, "Avisos (no máximo 3 por semana)".
@@ -37,6 +38,7 @@ export interface EntradaDosAvisos {
   hoje: string;
   onboarding: RespostasDoOnboarding;
   plano: Plano;
+  semana: ValorDaSemana;
   metas: PlanoDasMetas;
   recorrentes: readonly Recorrente[];
   avisosMostrados: readonly AvisoMostrado[];
@@ -59,9 +61,10 @@ function candidatos(e: EntradaDosAvisos): Aviso[] {
     }
   }
 
-  const linhaIdeal = (e.plano.limiteDoMes * dia) / diasNoMes(mes);
-  if (e.plano.limiteDoMes > 0 && e.plano.gastoDoMes > linhaIdeal) {
-    lista.push({ tipo: 'ritmo-diario', prioridade: 3, chave: `ritmo:${mes}`, porDia: e.plano.porDia });
+  const { valor, gasto, resta, porDia, semana } = e.semana;
+  const diasPassados = diferencaEmDias(semana.de, e.hoje) + 1;
+  if (gasto > 0 && gasto > (valor * diasPassados) / semana.dias) {
+    lista.push({ tipo: 'ritmo-da-semana', prioridade: 3, chave: `ritmo:${semana.de}`, resta, porDia, ate: semana.ate });
   }
 
   for (const r of e.recorrentes) {
@@ -91,7 +94,7 @@ function candidatos(e: EntradaDosAvisos): Aviso[] {
   }
 
   if (e.ultimaAbertura && diferencaEmDias(e.ultimaAbertura, e.hoje) >= DIAS_PARA_SUMIU) {
-    lista.push({ tipo: 'sumiu', prioridade: 7, chave: `sumiu:${e.hoje}`, aindaPodeGastar: e.plano.aindaPodeGastar });
+    lista.push({ tipo: 'sumiu', prioridade: 7, chave: `sumiu:${e.hoje}`, resta: e.semana.resta });
   }
   return lista.sort((a, b) => a.prioridade - b.prioridade);
 }

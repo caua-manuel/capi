@@ -17,6 +17,9 @@ export interface RespostaDaCompra {
   parcelasFuturas: { quantidade: number; valor: Centavos } | null;
   /** Nulo quando a Categoria não tem Teto neste mês. */
   teto: { restanteAntes: Centavos; restanteDepois: Centavos; cabe: boolean } | null;
+  /** O Resta da semana antes e depois da compra. */
+  semana: { restaAntes: Centavos; restaDepois: Centavos; cabe: boolean };
+  /** O que ainda resta do Limite no ciclo inteiro. */
   limite: { aindaAntes: Centavos; aindaDepois: Centavos; cabe: boolean };
   /** A Fatura do cartão padrão, onde a compra entra. Nulo sem cartão. */
   previsao: { cartao: string; antes: Centavos; depois: Centavos } | null;
@@ -40,7 +43,7 @@ function parcelaDoMes(c: Compra): { primeira: Centavos; demais: Centavos } {
   return { primeira: c.preco - demais * (c.parcelas - 1), demais };
 }
 
-/** "Posso comprar?": o impacto no Teto, no limite do mês, na Previsão de fatura e na data das Metas. */
+/** "Posso comprar?": o impacto no Teto, na semana, no Limite da Fatura, na Previsão de fatura e na data das Metas. */
 export function avaliarCompra(entrada: EntradaDoMotor, compra: Compra): RespostaDaCompra {
   const antes = calcular(entrada);
   const depois = calcular({ ...entrada, compra: { valor: compra.preco, parcelas: compra.parcelas } });
@@ -48,7 +51,9 @@ export function avaliarCompra(entrada: EntradaDoMotor, compra: Compra): Resposta
 
   const t = antes.plano.tetos.find((x) => x.categoriaId === compra.categoriaId);
   const teto = t ? { restanteAntes: t.restante, restanteDepois: t.restante - primeira, cabe: primeira <= t.restante } : null;
-  const aindaAntes = antes.plano.aindaPodeGastar;
+  const restaAntes = antes.semana.resta;
+  const semana = { restaAntes, restaDepois: restaAntes - primeira, cabe: primeira <= restaAntes };
+  const aindaAntes = antes.semana.paraGastar - antes.semana.gastoAntes - antes.semana.gasto;
   const limite = { aindaAntes, aindaDepois: aindaAntes - primeira, cabe: primeira <= aindaAntes };
   // Pix não passa pelo cartão: não mexe na Fatura.
   const noCartao = compra.categoriaId !== 'pix-pessoas';
@@ -64,11 +69,11 @@ export function avaliarCompra(entrada: EntradaDoMotor, compra: Compra): Resposta
     return { id: m.id, nome: m.nome, dataAntes: m.dataNoRitmo, dataDepois, mesesDeAtraso };
   });
 
-  const veredito: Veredito = !limite.cabe ? 'nao-cabe' : teto && !teto.cabe ? 'aperta' : 'cabe';
+  const veredito: Veredito = !limite.cabe ? 'nao-cabe' : !semana.cabe || (teto && !teto.cabe) ? 'aperta' : 'cabe';
   return {
     valorNoMes: primeira,
     parcelasFuturas: compra.parcelas > 1 ? { quantidade: compra.parcelas - 1, valor: demais } : null,
-    teto, limite, previsao, metas, veredito,
+    teto, semana, limite, previsao, metas, veredito,
   };
 }
 

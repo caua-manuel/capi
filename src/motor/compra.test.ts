@@ -22,23 +22,31 @@ describe('Posso comprar? à vista', () => {
     expect(r.veredito).toBe('cabe');
   });
 
-  it('não cabe no Teto, mas cabe no limite do mês: aperta', () => {
+  it('não cabe no Teto, mas cabe no Limite da Fatura: aperta', () => {
     const r = avaliarCompra(comTetos, { preco: 50000, parcelas: 1, categoriaId: 'compras-online' });
     expect(r.teto!.cabe).toBe(false);
     expect(r.limite.cabe).toBe(true);
     expect(r.veredito).toBe('aperta');
   });
 
-  it('não cabe nem no limite do mês', () => {
+  it('não cabe nem no que resta do Limite', () => {
     const r = avaliarCompra(comTetos, { preco: 500000, parcelas: 1, categoriaId: 'compras-online' });
     expect(r.limite).toMatchObject({ cabe: false });
     expect(r.veredito).toBe('nao-cabe');
   });
 
-  it('sem Teto na Categoria, usa só o limite do mês', () => {
+  it('passa da semana, mas cabe no Limite: aperta e mostra quanto passa', () => {
+    const r = avaliarCompra(entrada(ana), { preco: 60000, parcelas: 1, categoriaId: 'lazer' });
+    expect(r.semana.restaDepois).toBe(r.semana.restaAntes - 60000);
+    expect(r.semana.cabe).toBe(false);
+    expect(r.veredito).toBe('aperta');
+  });
+
+  it('sem Teto na Categoria, usa a semana e o Limite', () => {
     const r = avaliarCompra(entrada(ana), { preco: 10000, parcelas: 1, categoriaId: 'lazer' });
     expect(r.teto).toBeNull();
     expect(r.limite).toEqual({ aindaAntes: 192000, aindaDepois: 182000, cabe: true });
+    expect(r.veredito).toBe('cabe');
   });
 });
 

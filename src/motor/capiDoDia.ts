@@ -15,8 +15,8 @@ export interface EntradaDaCapiDoDia {
   /** AAAA-MM-DD */
   hoje: string;
   avisos: readonly Aviso[];
-  /** Quanto ainda pode gastar no mês, quando já há Plano. */
-  aindaPodeGastar?: Centavos;
+  /** O Resta da semana; negativo quando ela passou do valor. */
+  restaNaSemana?: Centavos;
 }
 
 /** Frases sem número: o valor real fica nos cartões, e o Modo discreto não vaza. */
@@ -43,8 +43,8 @@ function porSituacao(e: EntradaDaCapiDoDia): CapiDoDia | null {
   if (tem('meta-perto')) return { figurinha: 'festa-chapeu', frase: 'Meta pertinho. Toda meta batida merece festa.', destino: 'metas' };
   if (tem('anual-chegando')) return { figurinha: 'presente', frase: 'Um gasto anual vem aí: a Caixinha está pronta?', destino: 'calendario' };
   if (tem('assinatura-chegando')) return { figurinha: 'terno', frase: 'Assinatura chegando: ainda usa? Vale revisar.', destino: 'assinaturas' };
-  if (e.aindaPodeGastar !== undefined && e.aindaPodeGastar < 0) {
-    return { figurinha: 'bateria-fraca', frase: 'Mês apertado. Sem culpa: dá para ajustar a próxima semana.', destino: 'metas' };
+  if (e.restaNaSemana !== undefined && e.restaNaSemana < 0) {
+    return { figurinha: 'bateria-fraca', frase: 'Semana apertada. Sem culpa: a próxima já vem ajustada.', destino: 'metas' };
   }
   if (diaDaSemana(e.hoje) === 0) return { figurinha: 'cama', frase: 'Domingo é dia de check-in, sem pressa.', destino: 'checkin' };
   return null;

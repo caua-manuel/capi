@@ -38,7 +38,7 @@ export function CheckIn({ checkin, nomeDaCategoria, onEditar, salvoDoMesPassado,
           </p>
           {checkin.livrePorCategoria.length === 0 ? (
             <p className="texto-2" style={{ margin: '8px 0 0' }}>
-              Os Tetos por Categoria aparecem depois do primeiro mês. Por enquanto: ainda pode gastar <b className="num"><Valor centavos={checkin.aindaPodeGastar} semCentavos /></b> no mês, cerca de <span className="num"><Valor centavos={checkin.porDia} semCentavos /></span> por dia.
+              Os Tetos por Categoria aparecem depois do primeiro mês. Por enquanto: {checkin.semana.resta >= 0 ? 'restam' : 'esta semana passou'} <b className="num"><Valor centavos={Math.abs(checkin.semana.resta)} semCentavos /></b>{checkin.semana.resta >= 0 ? ' nesta semana' : ''}.
             </p>
           ) : (
             <ul className="lista-divisao">
