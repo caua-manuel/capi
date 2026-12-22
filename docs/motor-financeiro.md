@@ -202,6 +202,10 @@ Folga            = o que sobra além do ritmo do ciclo
 - Fatura fechada acima do Limite: o excesso sai do Limite do ciclo seguinte ou do que ia guardar, conforme a escolha. Limite de R$ 2.720 e gasto de R$ 3.500 deixam R$ 1.940 no ciclo seguinte.
 - Exemplo: Limite de R$ 2.720 em um ciclo de 30 dias dá R$ 634 por semana de 7 dias.
 
+## Tetos: quantos meses o histórico cobre
+
+O Teto parte da média mensal dos últimos 3 meses com gastos. Quando os dados começam na segunda metade do primeiro mês, como em uma Fatura de 29/10 a 28/11, esse mês conta só a parte coberta. O total nunca é dividido por menos de um mês.
+
 ## Hábitos, avisos e retenção
 
 O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um número e uma ação.
