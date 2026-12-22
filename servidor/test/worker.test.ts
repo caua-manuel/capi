@@ -283,8 +283,8 @@ it('expira em 48 horas, guarda só o valor e a Loja e entrega a fila a uma únic
   expect((await kv.list({ prefix })).keys).toEqual([]);
   await expect.poll(() => enviados.length).toBe(2);
   expect(enviados.map((texto) => JSON.parse(texto))).toEqual(expect.arrayContaining([
-    { id: (fila[0] as { id: string }).id, texto: 'R$ 1.234,50 · Mercado 3x — toque para categorizar' },
-    { id: (fila[1] as { id: string }).id, texto: 'R$ 9,07 · 99 Food — toque para categorizar' },
+    { id: (fila[0] as { id: string }).id, texto: 'Mercado 3x, R$ 1.234,50. Toque para ver sua semana.', pagamento: { valor: '1234,50', loja: 'Mercado 3x', em: expect.any(Number) } },
+    { id: (fila[1] as { id: string }).id, texto: '99 Food, R$ 9,07. Toque para ver sua semana.', pagamento: { valor: '9,07', loja: '99 Food', em: expect.any(Number) } },
   ]));
 });
 

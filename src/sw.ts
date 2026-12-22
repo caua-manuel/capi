@@ -4,7 +4,8 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { ExpirationPlugin } from 'workbox-expiration';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
-import { textoDoTeste } from './recibo';
+import { textoDoRecibo, textoDoTeste } from './recibo';
+import { fecharBanco } from './repositorio/banco';
 import { hoje } from './telas/formato';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
@@ -42,12 +43,14 @@ self.addEventListener('push', (evento) => {
   const conteudo = evento.data?.text();
   let body = conteudo || 'Toque para abrir o Capi';
   let tag: string | undefined;
+  let pagamento: object | undefined;
   if (conteudo?.startsWith('{')) {
     try {
-      const dados = JSON.parse(conteudo) as { id?: unknown; texto?: unknown } | null;
+      const dados = JSON.parse(conteudo) as { id?: unknown; texto?: unknown; pagamento?: unknown } | null;
       if (typeof dados?.id === 'string' && typeof dados.texto === 'string') {
         body = dados.texto;
         tag = dados.id;
+        if (dados.pagamento) pagamento = dados;
       } else {
         body = 'Toque para abrir o Capi';
       }
@@ -57,12 +60,19 @@ self.addEventListener('push', (evento) => {
   }
   const ehTeste = Boolean(conteudo) && !conteudo?.startsWith('{');
   evento.waitUntil((async () => {
-    const calculado = ehTeste ? await calcularTexto(() => textoDoTeste(hoje())) : null;
+    const calculado = ehTeste ? await calcularTexto(() => textoDoTeste(hoje()))
+      : pagamento ? await calcularTexto(() => textoDoRecibo(pagamento, hoje())) : null;
     await self.registration.showNotification('Capi', {
       body: calculado ?? body,
       ...(tag ? { tag } : {}),
       icon: new URL('icone-192.png', self.registration.scope).href,
     });
+    if (!ehTeste && !pagamento) return;
+    // Solta o banco, para não travar uma atualização do Capi, e mostra o gasto novo se ele estiver aberto.
+    await fecharBanco().catch(() => {});
+    if (!pagamento) return;
+    const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const janela of janelas ?? []) if (janela.url.startsWith(self.registration.scope)) janela.postMessage({ tipo: 'gasto-salvo' });
   })());
 });
 

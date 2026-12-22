@@ -109,7 +109,7 @@ export function abrirBanco(): Promise<IDBPDatabase<EsquemaCapi>> {
   return bancoAberto;
 }
 
-/** Só para testes: esquece a conexão aberta. */
+/** Fecha e esquece a conexão. O service worker usa ao terminar, para não travar uma versão nova do banco. */
 export async function fecharBanco(): Promise<void> {
   if (bancoAberto) (await bancoAberto).close();
   bancoAberto = null;

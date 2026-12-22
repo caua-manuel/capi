@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { acompanharAtualizacao, mostraAvisoDeNovaVersao, procurarAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
-import { CATEGORIAS_PADRAO, criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
+import { criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
 import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategoriasProprias, salvarCategoriaPropria } from './repositorio/categorias';
 import { Categorias } from './telas/Categorias';
 import { ProvedorDiscreto } from './telas/discreto';
@@ -14,7 +14,7 @@ import { gravarImportacao, listarLancamentosEntre } from './repositorio/importac
 import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, dispensarPerdidos, lerCodigoDoAparelho, ouvirMudancasDoCodigo, pagamentosPerdidos } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
-import { CHAVE_SALVAR_SOZINHO, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarPendentesSozinho, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
+import { CHAVE_SALVAR_SOZINHO, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
 import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
 import { chaveDaLoja } from './leitor/normalizar';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
@@ -52,7 +52,8 @@ import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
 import { ciclosDosLancamentos } from './motor/previsao';
 import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, incluirCartao, type CartoesDoUsuario, type DatasDoCartao, type RascunhoDoCartao } from './dominio/cartao';
 import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
-import { bancoPeloNome, casarCartao } from './leitor/cartao';
+import { bancoPeloNome } from './leitor/cartao';
+import { cartaoDoPendente, salvarPagamentosQueChegaram } from './leitor/pagamentos';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
@@ -95,14 +96,6 @@ function folhaDaUrl(): Folha {
   // O valor vai na frente para o Leitor não confundir números do nome da Loja ("99 Food") com o valor.
   const texto = [entrada.valor !== null ? centavosParaTexto(entrada.valor) : '', entrada.loja].filter(Boolean).join(' ');
   return { tipo: 'novo', preenchimento: { texto, origem: entrada.origem } };
-}
-
-/** A Categoria que o nome da Loja sugere, pelas palavras-chave das Categorias padrão. */
-const sugerirParaPendente = (loja: string) => sugerirCategoria(loja, CATEGORIAS_PADRAO, {});
-
-/** O cartão de um gasto do Atalho: o que casar com o nome mandado, ou o padrão. */
-function cartaoDoPendente(p: PendenteDoAtalho, c: CartoesDoUsuario): string | null {
-  return casarCartao(p.cartao, c.cartoes) ?? c.padrao;
 }
 
 export function App() {
@@ -273,7 +266,7 @@ export function App() {
   const relerPendentes = useCallback(async (salvarAutomaticamente = false) => {
     const leitura = ++leituraDaFila.current;
     const salvos = salvarAutomaticamente
-      ? await lerCartoes().then((c) => salvarPendentesSozinho(hoje(), (p) => cartaoDoPendente(p, c), sugerirParaPendente)).catch(() => [])
+      ? await salvarPagamentosQueChegaram(hoje()).catch(() => [])
       : [];
     const fila = await listarPendentesDoAtalho();
     if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
@@ -303,6 +296,8 @@ export function App() {
     let ativo = true;
     const buscar = () => {
       if (document.visibilityState === 'hidden') return;
+      // O recibo pode ter gravado um gasto enquanto o Capi estava em segundo plano.
+      void recarregar();
       reler();
       const codigo = lerCodigoDoAparelho();
       if (!codigo || !navigator.onLine) return;
@@ -314,6 +309,7 @@ export function App() {
     };
     const aoTocarNaNotificacao = (evento: MessageEvent) => {
       if (evento.data?.tipo === 'buscar-pendentes-do-atalho') buscar();
+      if (evento.data?.tipo === 'gasto-salvo') void recarregar();
     };
     const pararDeOuvir = ouvirMudancasDoCodigo(buscar);
     window.addEventListener('focus', buscar);
@@ -330,7 +326,7 @@ export function App() {
       document.removeEventListener('visibilitychange', buscar);
       navigator.serviceWorker?.removeEventListener('message', aoTocarNaNotificacao);
     };
-  }, [relerPendentes]);
+  }, [relerPendentes, recarregar]);
 
   const [historicoDaFatura, setHistoricoDaFatura] = useState<Lancamento[] | 'erro' | null>(null);
   useEffect(() => {

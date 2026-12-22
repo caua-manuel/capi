@@ -117,3 +117,31 @@ export async function desfazerSalvamentosAutomaticos(salvos: readonly Salvamento
     }
   })()]);
 }
+
+const CHAVE_RECEBIDOS_POR_PUSH = 'recebidos-por-push';
+/** Um pouco menos que as 48 horas da ponte, para a diferença entre os relógios. */
+const PRAZO_NA_PONTE = 47 * 60 * 60 * 1000;
+
+/** Lembra um pagamento que chegou pela notificação e a ponte ainda não sabe que foi entregue. */
+export async function registrarRecebidoPorPush(id: string, em: number): Promise<void> {
+  const db = await abrirBanco();
+  const tx = db.transaction('ajustes', 'readwrite');
+  const lista = ((await tx.store.get(CHAVE_RECEBIDOS_POR_PUSH)) as { id: string; em: number }[] | undefined) ?? [];
+  if (!lista.some((r) => r.id === id)) await tx.store.put([...lista, { id, em }], CHAVE_RECEBIDOS_POR_PUSH);
+  await tx.done;
+}
+
+/**
+ * Tira da lista os que a ponte acabou de entregar e devolve quantos expiraram lá, mas já estavam
+ * gravados aqui: esses não são pagamentos perdidos.
+ */
+export async function resolverRecebidosPorPush(entregues: readonly string[]): Promise<number> {
+  const db = await abrirBanco();
+  const tx = db.transaction('ajustes', 'readwrite');
+  const lista = ((await tx.store.get(CHAVE_RECEBIDOS_POR_PUSH)) as { id: string; em: number }[] | undefined) ?? [];
+  const esperando = lista.filter((r) => !entregues.includes(r.id));
+  const atuais = esperando.filter((r) => Date.now() - r.em < PRAZO_NA_PONTE);
+  if (atuais.length !== lista.length) await tx.store.put(atuais, CHAVE_RECEBIDOS_POR_PUSH);
+  await tx.done;
+  return esperando.length - atuais.length;
+}
