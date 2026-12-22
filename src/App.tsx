@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { acompanharAtualizacao, mostraAvisoDeNovaVersao, procurarAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
-import { criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
+import { CATEGORIAS_PADRAO, criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
 import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategoriasProprias, salvarCategoriaPropria } from './repositorio/categorias';
 import { Categorias } from './telas/Categorias';
 import { CHAVE_MODO_DISCRETO, ProvedorDiscreto } from './telas/discreto';
@@ -14,7 +14,7 @@ import { gravarImportacao, listarLancamentosEntre } from './repositorio/importac
 import { lerUrlDeEntrada } from './leitor/url';
 import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
-import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
+import { CHAVE_SALVAR_SOZINHO, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarPendentesSozinho, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
 import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
 import { chaveDaLoja } from './leitor/normalizar';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
@@ -96,6 +96,9 @@ function folhaDaUrl(): Folha {
   const texto = [entrada.valor !== null ? centavosParaTexto(entrada.valor) : '', entrada.loja].filter(Boolean).join(' ');
   return { tipo: 'novo', preenchimento: { texto, origem: entrada.origem } };
 }
+
+/** A Categoria que o nome da Loja sugere, pelas palavras-chave das Categorias padrão. */
+const sugerirParaPendente = (loja: string) => sugerirCategoria(loja, CATEGORIAS_PADRAO, {});
 
 /** O cartão de um gasto do Atalho: o que casar com o nome mandado, ou o padrão. */
 function cartaoDoPendente(p: PendenteDoAtalho, c: CartoesDoUsuario): string | null {
@@ -231,7 +234,7 @@ export function App() {
   const recarregar = useCallback(async () => {
     const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
-      lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
+      lerAjuste<boolean>(CHAVE_SALVAR_SOZINHO),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
       lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<Conferencia[]>('conferencias'),
     ]);
@@ -269,7 +272,7 @@ export function App() {
   const relerPendentes = useCallback(async (salvarAutomaticamente = false) => {
     const leitura = ++leituraDaFila.current;
     const salvos = salvarAutomaticamente
-      ? await lerCartoes().then((c) => salvarLojasConhecidas(hoje(), (p) => cartaoDoPendente(p, c))).catch(() => [])
+      ? await lerCartoes().then((c) => salvarPendentesSozinho(hoje(), (p) => cartaoDoPendente(p, c), sugerirParaPendente)).catch(() => [])
       : [];
     const fila = await listarPendentesDoAtalho();
     if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
@@ -618,7 +621,7 @@ export function App() {
         <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} atualizacao={atualizacao} onProcurarAtualizacao={procurarAtualizacao} quantidadeDeFixos={fixos.length}
           salvarConhecidas={salvarConhecidas} onMudarSalvarConhecidas={(ligado) => {
             setSalvarConhecidas(ligado);
-            void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).catch(() => {
+            void gravarAjuste(CHAVE_SALVAR_SOZINHO, ligado).catch(() => {
               setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
             });
           }}
@@ -761,7 +764,7 @@ export function App() {
       {ehAba(rota) && <BarraDeBaixo ativa={rota} onLancar={() => setFolha({ tipo: 'novo' })} />}
       {salvamentos && !folhaAberta && <AvisoDeDesfazer chave={salvamentos.chave}
         mensagem={salvamentos.itens.length === 1
-          ? `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
+          ? salvamentos.itens[0]?.lancamento.semCategoria ? 'Gasto salvo, sem Categoria' : `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
           : `${salvamentos.itens.length} lançamentos salvos`}
         onDesfazer={() => void desfazerSalvamentos()} onExpirar={expirarSalvamentos} />}
       {gastoSalvo && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={gastoSalvo.chave} mensagem="Gasto salvo"

@@ -59,6 +59,14 @@ describe('Check-in semanal', () => {
     expect(fazerCheckin(entrada(ana, { lancamentos: [], hoje: '2026-12-13' })).semanasNoPlano).toBe(0);
   });
 
+  it('lista os gastos sem Categoria do último mês, de qualquer origem', () => {
+    const lancamentos = [
+      gasto(1200, 'outros', '2026-12-09', { loja: 'Banca', semCategoria: true }), gasto(900, 'outros', '2026-12-09', { loja: 'Presente' }),
+      gasto(700, 'outros', '2026-11-20', { loja: 'Antiga', semCategoria: true }), gasto(700, 'outros', '2026-10-20', { loja: 'Velha', semCategoria: true }),
+    ];
+    expect(fazerCheckin(entrada(ana, { lancamentos })).semCategoria.map((l) => l.loja)).toEqual(['Banca', 'Antiga']);
+  });
+
   it('lista gastos do Apple Pay da semana que ficaram em Outros', () => {
     const lancamentos = [
       gasto(8000, 'outros', '2026-12-09', { origem: 'applepay', loja: 'Posto' }),

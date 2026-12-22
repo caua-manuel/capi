@@ -125,8 +125,8 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
 
       <Grupo titulo="Atalhos do iPhone">
         <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="Receba uma notificação para categorizar ao pagar" fim={seta} onClick={() => navegar('atalho')} />
-        <Linha icone="check" titulo="Salvar automático lojas conhecidas" descricao="Usa a Categoria que você escolheu para a Loja"
-          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar automático lojas conhecidas"
+        <Linha icone="check" titulo="Salvar pagamentos sozinho" descricao="Loja nova entra e espera você escolher a Categoria"
+          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar pagamentos sozinho"
             checked={salvarConhecidas} onChange={(e) => onMudarSalvarConhecidas(e.target.checked)} />} />
         <Linha icone="etiqueta" titulo="Lojas aprendidas" descricao="Corrija ou apague a Categoria lembrada" fim={seta} onClick={() => navegar('lojas-aprendidas')} />
         {podeInstalar && (

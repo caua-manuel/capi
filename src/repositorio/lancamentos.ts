@@ -1,4 +1,4 @@
-import type { Lancamento } from '../dominio/lancamento';
+import { comCategoria, type Lancamento } from '../dominio/lancamento';
 import type { PendenteDoAtalho } from '../dominio/pendente';
 import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
@@ -11,12 +11,18 @@ export async function salvarLancamento(lancamento: Lancamento): Promise<void> {
 export async function salvarLancamentoERegra(lancamento: Lancamento, demais: readonly Lancamento[]): Promise<void> {
   const db = await abrirBanco();
   const tx = db.transaction(['lancamentos', 'regras'], 'readwrite');
-  const loja = chaveDaLoja(lancamento.loja);
-  await Promise.all([
-    ...[lancamento, ...demais].map((parcela) => tx.objectStore('lancamentos').put(parcela)),
-    loja ? tx.objectStore('regras').put(lancamento.categoriaId, loja) : undefined,
-    tx.done,
-  ]);
+  const loja = lancamento.semCategoria ? '' : chaveDaLoja(lancamento.loja);
+  await Promise.all([tx.done, (async () => {
+    const guardados = tx.objectStore('lancamentos');
+    for (const parcela of [lancamento, ...demais]) await guardados.put(parcela);
+    if (!loja) return;
+    await tx.objectStore('regras').put(lancamento.categoriaId, loja);
+    // Escolher uma vez resolve os outros gastos da mesma Loja que esperavam a Categoria.
+    for await (const cursor of guardados) {
+      const l = cursor.value;
+      if (l.semCategoria && chaveDaLoja(l.loja) === loja) await cursor.update(comCategoria(l, lancamento.categoriaId));
+    }
+  })()]);
 }
 
 export async function apagarLancamento(id: string): Promise<void> {
@@ -87,7 +93,7 @@ export async function desfazerGastoSalvo({ lancamentos, regraAnterior, pendente 
       const gravado = await guardados.get(l.id);
       if (gravado && JSON.stringify(gravado) === JSON.stringify(l)) await guardados.delete(l.id);
     }
-    const loja = chaveDaLoja(primeiro.loja);
+    const loja = primeiro.semCategoria ? '' : chaveDaLoja(primeiro.loja);
     const regras = tx.objectStore('regras');
     if (loja && await regras.get(loja) === primeiro.categoriaId) {
       await (regraAnterior === undefined ? regras.delete(loja) : regras.put(regraAnterior, loja));

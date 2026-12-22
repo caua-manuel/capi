@@ -188,11 +188,12 @@ export function confirmarImportacao(r: RevisaoDaImportacao, escolhas: EscolhasDa
   const regras: { loja: string; categoriaId: string }[] = [];
   const categoriaDaLinha = new Map<string, string>();
 
-  const comCategoria = (linha: LinhaDeFatura, lancamento: Lancamento, sugerida: string | null) => {
+  const comCategoria = (linha: LinhaDeFatura, lancamento: Lancamento, sugerida: string | null): Lancamento => {
     const escolhida = escolhas.categorias[linha.id];
     // A escolha do Usuário vira Regra de estabelecimento quando muda o que o Capi sugeriu.
     if (escolhida && escolhida !== sugerida && linha.tipo === 'compra') regras.push({ loja: linha.loja, categoriaId: escolhida });
-    return escolhida ? { ...lancamento, categoriaId: escolhida } : lancamento;
+    if (escolhida) return { ...lancamento, categoriaId: escolhida };
+    return sugerida || linha.tipo !== 'compra' ? lancamento : { ...lancamento, semCategoria: true };
   };
 
   for (const item of r.itens) {

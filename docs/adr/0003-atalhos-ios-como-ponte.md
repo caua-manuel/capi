@@ -6,7 +6,7 @@ A automação de Transação envia o valor e a Loja à ponte do ADR 0002. O push
 
 O guia em Ajustes orienta novas automações a usar a ação Obter Conteúdo do URL com `POST /pagamento`. Os Atalhos existentes podem continuar usando a URL de entrada. Os parâmetros `valor`, `loja` e `origem` formam um contrato público e seguem compatíveis.
 
-Se a Loja já tiver uma Regra de estabelecimento, o Capi instalado pode salvar o Pendente automaticamente ao abrir. A opção fica em Ajustes e o aviso oferece Desfazer. Os demais Pendentes continuam na fila para revisão.
+O Capi instalado salva o Pendente sozinho ao abrir: com a Categoria da Regra de estabelecimento, com a que o nome da Loja sugere ou, se não houver nenhuma, sem Categoria. A escolha fica para depois, porque o Valor da semana não depende dela. A opção fica em Ajustes e o aviso oferece Desfazer. Com ela desligada, os Pendentes continuam na fila para revisão.
 
 ## Campo opcional `cartao` (vários cartões, #112)
 

@@ -59,7 +59,7 @@ export function CheckIn({ checkin, nomeDaCategoria, onEditar, salvoDoMesPassado,
 
         {checkin.semCategoria.length > 0 && (
           <section className="cartao" style={{ margin: '12px 0 0' }} aria-label="Gastos para confirmar">
-            <h2 className="titulo">{checkin.semCategoria.length === 1 ? '1 gasto do Apple Pay sem categoria' : `${checkin.semCategoria.length} gastos do Apple Pay sem categoria`}</h2>
+            <h2 className="titulo">{checkin.semCategoria.length === 1 ? '1 gasto sem Categoria' : `${checkin.semCategoria.length} gastos sem Categoria`}</h2>
             <ul className="lista-categorias">
               {checkin.semCategoria.map((l) => (
                 <li key={l.id}>
