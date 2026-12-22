@@ -22,7 +22,8 @@ import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
 import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, informarFatura, type EntradaDoMotor } from './motor';
-import type { AjusteDaFatura } from './dominio/ajusteDaFatura';
+import type { AjusteDaFatura, LimiteDaFatura } from './dominio/limiteDaFatura';
+import { informarLimite } from './motor/semana';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
 import { PossoComprar } from './telas/PossoComprar';
 import { somarDias, somarMeses } from './motor/datas';
@@ -208,7 +209,7 @@ export function App() {
   const [ajustesDoPlano, setAjustesDoPlano] = useState<AjustesDoPlano>({ cortes: {} });
   useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
   // O Limite da Fatura confirmado e as diferenças informadas entre o banco e o Capi.
-  const [limiteDaFatura, setLimiteDaFatura] = useState<number | undefined>();
+  const [limitesDaFatura, setLimitesDaFatura] = useState<LimiteDaFatura[]>([]);
   const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
   const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
   // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
@@ -224,13 +225,13 @@ export function App() {
   }, []);
 
   const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limite, ajustes] = await Promise.all([
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
       lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
-      lerAjuste<number>('limite-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'),
+      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'),
     ]);
-    setLimiteDaFatura(limite);
+    setLimitesDaFatura(limites ?? []);
     setAjustesDaFatura(ajustes ?? []);
     setLancamentos(lista);
     setRegras(r);
@@ -348,9 +349,9 @@ export function App() {
     return {
       hoje: dataDeHoje, onboarding, fixos,
       categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, ajustesDoPlano,
-      limiteDaFatura, ajustesDaFatura,
+      limitesDaFatura, ajustesDaFatura,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano, limiteDaFatura, ajustesDaFatura]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
@@ -469,8 +470,9 @@ export function App() {
       await gravarAjuste('ajustes-da-fatura', novos);
       setAjustesDaFatura(novos);
     }
-    await gravarAjuste('limite-da-fatura', limite);
-    setLimiteDaFatura(limite);
+    const limites = informarLimite(limitesDaFatura, limite, hoje());
+    await gravarAjuste('limites-da-fatura', limites);
+    setLimitesDaFatura(limites);
   }
 
   async function criarCategoria(nome: string, grupo: Grupo): Promise<string> {

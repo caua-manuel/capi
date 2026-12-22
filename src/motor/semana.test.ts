@@ -5,17 +5,19 @@ import type { Lancamento } from '../dominio/lancamento';
 import { somarDias } from './datas';
 import { faturaNoCapi, informarFatura, type EntradaDoMotor } from './index';
 import { gerarParcelas } from './parcelas';
+import { informarLimite } from './semana';
 import { ana, bruno, comCartao, entrada, rodar } from './teste/pessoas';
 
 const CARTAO = comCartao({ diaDeFechamento: 28, diaDeVencimento: 5 });
 const LIMITE = 272000;
+const LIMITES = [{ aPartirDe: '2026-01-01', valor: LIMITE }];
 let n = 0;
 const gasto = (data: string, valor: number, extra: Partial<Lancamento> = {}): Lancamento => ({
   id: `g${n++}`, data, valor, loja: 'Loja', categoriaId: 'compras', origem: 'applepay', criadoEm: data, ...extra,
 });
 /** O ciclo que fecha em 28/12 vai de 29/11 a 28/12. */
 const semanaEm = (hoje: string, lancamentos: Lancamento[] = [], extra: Partial<EntradaDoMotor> = {}) =>
-  rodar({ ...ana, diaDoSalario: 5 }, { hoje, lancamentos, cartoes: CARTAO, limiteDaFatura: LIMITE, ...extra }).semana;
+  rodar({ ...ana, diaDoSalario: 5 }, { hoje, lancamentos, cartoes: CARTAO, limitesDaFatura: LIMITES, ...extra }).semana;
 const todoDia = (de: string, ate: string, valor: number) => {
   const lista: Lancamento[] = [];
   for (let d = de; d <= ate; d = somarDias(d, 1)) lista.push(gasto(d, valor));
@@ -140,6 +142,16 @@ describe('Limite da Fatura', () => {
     expect(r.semana.limiteConfirmado).toBe(false);
   });
 
+  it('mudar o Limite vale do ciclo atual em diante, sem mexer nos ciclos já fechados', () => {
+    const limites = informarLimite(LIMITES, 300000, '2027-01-13');
+    expect(semanaEm('2027-01-13', [], { limitesDaFatura: limites }).limite).toBe(300000);
+    expect(semanaEm('2026-12-20', [], { limitesDaFatura: limites }).limite).toBe(LIMITE);
+  });
+
+  it('mudar duas vezes no mesmo dia guarda só a última', () => {
+    expect(informarLimite(informarLimite([], 1000, '2027-01-13'), 2000, '2027-01-13')).toEqual([{ aPartirDe: '2027-01-13', valor: 2000 }]);
+  });
+
   it('confirmado vale no lugar do sugerido', () => {
     const s = semanaEm('2026-12-09');
     expect(s.limite).toBe(LIMITE);
@@ -211,12 +223,12 @@ describe('Total da Fatura no Capi, para comparar com o banco', () => {
 
 describe('Aviso de ritmo da semana', () => {
   it('aparece quando a semana vai mais rápido que os dias, com o mesmo número do Início', () => {
-    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limiteDaFatura: LIMITE, lancamentos: [gasto('2026-12-08', 40000)] });
+    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limitesDaFatura: LIMITES, lancamentos: [gasto('2026-12-08', 40000)] });
     expect(r.avisos).toContainEqual(expect.objectContaining({ tipo: 'ritmo-da-semana', resta: r.semana.resta, porDia: r.semana.porDia }));
   });
 
   it('não aparece dentro do ritmo', () => {
-    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limiteDaFatura: LIMITE, lancamentos: [gasto('2026-12-08', 1000)] });
+    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limitesDaFatura: LIMITES, lancamentos: [gasto('2026-12-08', 1000)] });
     expect(r.avisos.map((a) => a.tipo)).not.toContain('ritmo-da-semana');
   });
 });

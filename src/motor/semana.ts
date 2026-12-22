@@ -1,5 +1,5 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
-import type { AjusteDaFatura } from '../dominio/ajusteDaFatura';
+import type { AjusteDaFatura, LimiteDaFatura } from '../dominio/limiteDaFatura';
 import { cartaoDe, type CartoesDoUsuario } from '../dominio/cartao';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
@@ -38,7 +38,7 @@ export interface ValorDaSemana {
 export interface EntradaDaSemana {
   hoje: string;
   limiteSugerido: Centavos;
-  limiteConfirmado?: Centavos;
+  limites: readonly LimiteDaFatura[];
   diaDoSalario?: number;
   cartoes?: CartoesDoUsuario;
   lancamentos: readonly Lancamento[];
@@ -89,6 +89,16 @@ interface Compromisso {
   data: string;
   cartaoId: string | null;
   origem: 'parcela' | 'fixo' | 'recorrente' | 'cobrado';
+}
+
+/** O Limite confirmado que vale no ciclo que termina em `ate`. */
+function limiteNoCiclo(limites: readonly LimiteDaFatura[], ate: string): Centavos | undefined {
+  return limites.filter((l) => l.aPartirDe <= ate).sort((a, b) => a.aPartirDe.localeCompare(b.aPartirDe)).pop()?.valor;
+}
+
+/** Confirma um Limite hoje. Os ciclos já fechados continuam com o Limite de antes. */
+export function informarLimite(limites: readonly LimiteDaFatura[], valor: Centavos, hoje: string): LimiteDaFatura[] {
+  return [...limites.filter((l) => l.aPartirDe !== hoje), { aPartirDe: hoje, valor }];
 }
 
 /** Separa os compromissos do ciclo (Parcelas, Fixos e Recorrentes do cartão) dos gastos livres. */
@@ -145,7 +155,8 @@ export function valorDaSemana(e: EntradaDaSemana): ValorDaSemana {
   const diasDoCiclo = contarDias(de, ate);
   const diasQueFaltam = contarDias(semana.de, ate);
 
-  const limite = e.limiteConfirmado ?? e.limiteSugerido;
+  const confirmado = limiteNoCiclo(e.limites, ate);
+  const limite = confirmado ?? e.limiteSugerido;
   const separados = separarCompromissos(e, { de, ate });
   const { livres } = separados;
   const compromissos = somar(separados.compromissos);
@@ -162,7 +173,7 @@ export function valorDaSemana(e: EntradaDaSemana): ValorDaSemana {
   const resta = valor - gasto;
   return {
     ciclo: { de, ate, doCartao: Boolean(padrao) }, semana: { ...semana, dias }, diasDoCiclo,
-    limite, limiteConfirmado: e.limiteConfirmado !== undefined, compromissos, paraGastar, gastoAntes,
+    limite, limiteConfirmado: confirmado !== undefined, compromissos, paraGastar, gastoAntes,
     valor, gasto, resta, porDia: Math.floor(Math.max(0, resta) / contarDias(e.hoje, semana.ate)),
     folga: Math.max(0, Math.floor(livre - ritmo * diasQueFaltam)),
     motivo: paraGastar <= 0 ? 'compromissos-passam-do-limite' : livre <= 0 ? 'limite-ja-usado' : null,

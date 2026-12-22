@@ -12,3 +12,10 @@ export interface AjusteDaFatura {
   valor: Centavos;
   inicial?: boolean;
 }
+
+/** O Limite da Fatura confirmado. O histórico mantém os ciclos fechados como estavam. */
+export interface LimiteDaFatura {
+  /** Dia em que a pessoa confirmou, AAAA-MM-DD. Vale para o ciclo desse dia em diante. */
+  aPartirDe: string;
+  valor: Centavos;
+}
