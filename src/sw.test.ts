@@ -9,8 +9,8 @@ vi.mock('workbox-routing', () => ({ NavigationRoute: class {}, registerRoute: vi
 vi.mock('workbox-strategies', () => ({ CacheFirst: class { constructor(public opcoes: unknown) {} } }));
 vi.mock('workbox-expiration', () => ({ ExpirationPlugin: class { constructor(public opcoes: unknown) {} } }));
 
-const { textoDoTeste } = vi.hoisted(() => ({ textoDoTeste: vi.fn() }));
-vi.mock('./recibo', () => ({ textoDoTeste }));
+const { textoDoTeste, textoDoRecibo } = vi.hoisted(() => ({ textoDoTeste: vi.fn(), textoDoRecibo: vi.fn() }));
+vi.mock('./recibo', () => ({ textoDoTeste, textoDoRecibo }));
 
 const escopo = 'https://caua-manuel.github.io/capi/';
 let rotas: unknown[] = [];
@@ -82,6 +82,17 @@ it('mostra o pagamento com seu identificador para manter as notificações disti
   const data = { text: () => JSON.stringify({ id: 'pendente-1', texto }) };
   await disparar('push', { data });
   expect(showNotification).toHaveBeenCalledWith('Capi', { body: texto, icon: `${escopo}icone-192.png`, tag: 'pendente-1' });
+});
+
+it('troca o texto do pagamento pelo recibo e avisa o Capi aberto', async () => {
+  const postMessage = vi.fn();
+  matchAll.mockResolvedValueOnce([{ url: escopo, postMessage }]);
+  textoDoRecibo.mockResolvedValueOnce('Padaria, R$ 12. Restam R$ 372 até domingo.');
+  const dados = { id: 'p1', texto: 'Padaria, R$ 12,00. Toque para ver sua semana.', pagamento: { valor: '12,00', loja: 'Padaria' } };
+  await disparar('push', { data: { text: () => JSON.stringify(dados) } });
+  expect(textoDoRecibo).toHaveBeenCalledWith(dados, expect.any(String));
+  expect(showNotification).toHaveBeenCalledExactlyOnceWith('Capi', expect.objectContaining({ body: 'Padaria, R$ 12. Restam R$ 372 até domingo.', tag: 'p1' }));
+  expect(postMessage).toHaveBeenCalledWith({ tipo: 'gasto-salvo' });
 });
 
 it('omite dados inválidos da notificação', async () => {

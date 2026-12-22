@@ -1,6 +1,6 @@
 import { valorEmCentavos } from './url';
 import type { PendenteDoAtalho } from '../dominio/pendente';
-import { gravarPendentesDoAtalho } from '../repositorio/pendentes';
+import { gravarPendentesDoAtalho, resolverRecebidosPorPush } from '../repositorio/pendentes';
 
 const CHAVE_DO_CODIGO = 'capi:codigo-do-aparelho';
 const CHAVE_EM_INSCRICAO = 'capi:codigo-em-inscricao';
@@ -169,8 +169,9 @@ export function buscarPendentesDoAtalho(codigo: string): Promise<void> {
       const resposta = await pedir('pendentes/entrega', { method: 'GET', headers });
       if (!resposta.ok) throw new Error('Falha ao buscar Pendentes');
       const expirados = Number(resposta.headers.get('X-Capi-Expirados') ?? 0);
-      if (Number.isSafeInteger(expirados) && expirados > 0) guardarPerdidos({ ...lerPerdidos(), total: expirados });
       recebidos = interpretarPendentes(await resposta.json());
+      const jaGravados = await resolverRecebidosPorPush(recebidos.map(({ id }) => id));
+      if (Number.isSafeInteger(expirados) && expirados > 0) guardarPerdidos({ total: expirados, vistos: lerPerdidos().vistos + jaGravados });
       if (recebidos.length === 0) return;
       lotesNaoGravados.set(codigo, recebidos);
     }
