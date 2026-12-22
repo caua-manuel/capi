@@ -19,6 +19,7 @@ import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamen
 import { chaveDaLoja } from './leitor/normalizar';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
 import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
+import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
@@ -694,6 +695,7 @@ export function App() {
           perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
+      {rota === 'nao-encontrada' && <NaoEncontrada />}
       {rota === 'categorias' && (
         <Categorias todas={todas} escondidas={escondidas} onAlternarEscondida={alternarEscondida}
           onCriar={(nome, grupo) => void criarCategoria(nome, grupo)} onRenomear={renomearCategoria} onApagar={apagarCategoria} />

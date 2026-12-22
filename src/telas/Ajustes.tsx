@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import { navegar, type Rota } from './rotas';
+import { PRIVACIDADE } from './textosDePrivacidade';
 import type { Aparencia } from './aparencia';
 import type { PreferenciasDeAvisosPush } from '../motor/avisosPush';
 import type { AtualizacaoDoCapi, ResultadoDaProcura } from '../atualizacaoDoCapi';
@@ -108,7 +109,7 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
       <Grupo titulo="Privacidade">
         <Linha icone="olhoFechado" titulo="Modo discreto" descricao="Esconde os valores"
           fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Modo discreto" checked={discreto} onChange={onAlternarDiscreto} />} />
-        <Linha icone="escudo" verde titulo="Dados do Plano só neste celular" descricao="Sem login" />
+        <Linha icone="escudo" verde titulo={PRIVACIDADE.tituloEmAjustes} descricao={PRIVACIDADE.ponte} />
       </Grupo>
 
       <Grupo titulo="Aparência">

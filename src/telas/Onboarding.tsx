@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { PRIVACIDADE } from './textosDePrivacidade';
 import { CampoDinheiro } from '../componentes/CampoDinheiro';
 import { CamposDoCartao } from '../componentes/CamposDoCartao';
 import { rascunhoCompleto, type DatasDoCartao, type RascunhoDoCartao } from '../dominio/cartao';
@@ -189,7 +190,7 @@ export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao
         <img className="capi" src={`${base}capi/capi-acena.png`} alt="" style={{ height: 220 }} />
         <h1 className="titulo-grande" style={{ marginTop: 20 }}>Oi, eu sou a Capi.<br /><span className="texto-2">Vou cuidar do seu dinheiro de bolso.</span></h1>
         <p className="texto-2" style={{ margin: '12px 0 0', maxWidth: 300 }}>
-          Faço poucas perguntas, mostro como está sua situação e monto um plano do mês. Seus dados ficam só neste celular.
+          Faço poucas perguntas, mostro como está sua situação e monto um plano do mês. {PRIVACIDADE.boasVindas}
         </p>
         <div className="boas-vindas-rodape">
           <button type="button" className="botao-principal" onClick={() => setBoasVindasFeitas(true)}>

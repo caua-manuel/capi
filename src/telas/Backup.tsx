@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PRIVACIDADE } from './textosDePrivacidade';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import { ErroDeBackup, arquivoTemSenha, gerarArquivoDeBackup, restaurarArquivoDeBackup } from '../repositorio/backup';
@@ -140,7 +141,7 @@ export function Backup({ hoje, ultimoBackup, onExportou }: Props) {
             )}
           </div>
         </section>
-        <p className="rotulo" style={{ margin: '12px 8px 0', color: 'var(--tx3)' }}>Seus dados ficam só neste aparelho. O backup é o único jeito de levá-los para outro.</p>
+        <p className="rotulo" style={{ margin: '12px 8px 0', color: 'var(--tx3)' }}>{PRIVACIDADE.backup}</p>
       </Folha>
     </main>
   );
