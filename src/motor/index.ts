@@ -126,7 +126,7 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);
   const previsoes = e.cartoes ? preverFaturasPorCartao({
     hoje: e.hoje, cartoes: e.cartoes, lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos,
-    iofInternacional: e.parametros.iofInternacional,
+    ajustes: e.ajustesDaFatura, iofInternacional: e.parametros.iofInternacional,
   }) : [];
   const previsao = somarPrevisoes(previsoes);
   const avisos = escolherAvisos({
