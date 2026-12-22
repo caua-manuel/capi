@@ -9,6 +9,9 @@ vi.mock('workbox-routing', () => ({ NavigationRoute: class {}, registerRoute: vi
 vi.mock('workbox-strategies', () => ({ CacheFirst: class { constructor(public opcoes: unknown) {} } }));
 vi.mock('workbox-expiration', () => ({ ExpirationPlugin: class { constructor(public opcoes: unknown) {} } }));
 
+const { textoDoTeste } = vi.hoisted(() => ({ textoDoTeste: vi.fn() }));
+vi.mock('./recibo', () => ({ textoDoTeste }));
+
 const escopo = 'https://caua-manuel.github.io/capi/';
 let rotas: unknown[] = [];
 const ouvintes = new Map<string, (evento: object) => void>();
@@ -47,6 +50,26 @@ it('mostra a notificação de teste com o ícone dentro do escopo do Capi', asyn
   const texto = 'Funcionou! Toque para abrir o Capi';
   await disparar('push', { data: { text: () => texto } });
   expect(showNotification).toHaveBeenCalledWith('Capi', { body: texto, icon: `${escopo}icone-192.png` });
+});
+
+it('o teste mostra o texto calculado no aparelho', async () => {
+  textoDoTeste.mockResolvedValueOnce('Funcionou! Restam R$ 372 até domingo.');
+  await disparar('push', { data: { text: () => 'Funcionou! Toque para abrir o Capi' } });
+  expect(showNotification).toHaveBeenCalledExactlyOnceWith('Capi', expect.objectContaining({ body: 'Funcionou! Restam R$ 372 até domingo.' }));
+});
+
+it('se o cálculo falhar ou demorar, a notificação sai com o texto recebido', async () => {
+  const texto = 'Funcionou! Toque para abrir o Capi';
+  textoDoTeste.mockRejectedValueOnce(new Error('banco indisponível'));
+  await disparar('push', { data: { text: () => texto } });
+  vi.useFakeTimers();
+  textoDoTeste.mockReturnValueOnce(new Promise(() => {}));
+  const espera = disparar('push', { data: { text: () => texto } });
+  await vi.advanceTimersByTimeAsync(10_000);
+  await espera;
+  vi.useRealTimers();
+  expect(showNotification).toHaveBeenCalledTimes(2);
+  expect(showNotification).toHaveBeenLastCalledWith('Capi', expect.objectContaining({ body: texto }));
 });
 
 it('mostra um texto padrão quando o push chega sem dados', async () => {

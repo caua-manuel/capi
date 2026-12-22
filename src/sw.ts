@@ -4,6 +4,8 @@ import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from
 import { ExpirationPlugin } from 'workbox-expiration';
 import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
+import { textoDoTeste } from './recibo';
+import { hoje } from './telas/formato';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
 
@@ -25,6 +27,17 @@ self.addEventListener('message', (evento) => {
   if (evento.data?.type === 'SKIP_WAITING') evento.waitUntil(self.skipWaiting());
 });
 
+/** Quanto esperar o cálculo no aparelho antes de mostrar o texto que veio pronto. */
+const ESPERA_DO_CALCULO = 5_000;
+
+/** O texto calculado ou, se der erro ou demorar, nada. A notificação sempre aparece. */
+function calcularTexto(calculo: () => Promise<string | null>): Promise<string | null> {
+  return Promise.race([
+    Promise.resolve().then(calculo).catch(() => null),
+    new Promise<null>((ok) => { setTimeout(() => ok(null), ESPERA_DO_CALCULO); }),
+  ]);
+}
+
 self.addEventListener('push', (evento) => {
   const conteudo = evento.data?.text();
   let body = conteudo || 'Toque para abrir o Capi';
@@ -42,11 +55,15 @@ self.addEventListener('push', (evento) => {
       body = 'Toque para abrir o Capi';
     }
   }
-  evento.waitUntil(self.registration.showNotification('Capi', {
-    body,
-    ...(tag ? { tag } : {}),
-    icon: new URL('icone-192.png', self.registration.scope).href,
-  }));
+  const ehTeste = Boolean(conteudo) && !conteudo?.startsWith('{');
+  evento.waitUntil((async () => {
+    const calculado = ehTeste ? await calcularTexto(() => textoDoTeste(hoje())) : null;
+    await self.registration.showNotification('Capi', {
+      body: calculado ?? body,
+      ...(tag ? { tag } : {}),
+      icon: new URL('icone-192.png', self.registration.scope).href,
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', (evento) => {
