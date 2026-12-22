@@ -12,7 +12,7 @@ import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor'
 import { DIAS_DO_ESTORNO, periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
 import { gravarImportacao, listarLancamentosEntre } from './repositorio/importacao';
 import { lerUrlDeEntrada } from './leitor/url';
-import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
+import { buscarPendentesDoAtalho, dispensarPerdidos, lerCodigoDoAparelho, ouvirMudancasDoCodigo, pagamentosPerdidos } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
 import { CHAVE_SALVAR_SOZINHO, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarPendentesSozinho, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
 import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
@@ -128,6 +128,7 @@ export function App() {
   const [regras, setRegras] = useState<RegrasDeEstabelecimento>({});
   const [salvarConhecidas, setSalvarConhecidas] = useState(true);
   const [folha, setFolha] = useState<Folha>(folhaDaUrl);
+  const [perdidos, setPerdidos] = useState(pagamentosPerdidos);
   const [pendentesDoAtalho, setPendentesDoAtalho] = useState<PendenteDoAtalho[]>([]);
   const pendenteAberto = folha ? undefined : pendentesDoAtalho[0];
   const folhaAberta: Folha = folha ?? (pendenteAberto ? {
@@ -308,7 +309,7 @@ export function App() {
       const busca = buscarPendentesDoAtalho(codigo);
       if (busca === ultimaBusca) return;
       ultimaBusca = busca;
-      void busca.then(() => { if (ativo) reler(); })
+      void busca.then(() => { if (ativo) { reler(); setPerdidos(pagamentosPerdidos()); } })
         .catch(() => { /* A próxima abertura ou volta da rede tenta de novo. */ });
     };
     const aoTocarNaNotificacao = (evento: MessageEvent) => {
@@ -756,7 +757,7 @@ export function App() {
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
           conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />

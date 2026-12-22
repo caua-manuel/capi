@@ -33,6 +33,9 @@ interface Props {
   nomeDoCartao?: string;
   /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
   onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
+  /** Pagamentos do Apple Pay que expiraram na ponte e a pessoa ainda não viu. */
+  pagamentosPerdidos: number;
+  onDispensarPerdidos: () => void;
   /** Dia da última conferência com o banco no Cartão padrão. */
   conferidoEm: string | null;
   onConferir: () => void;
@@ -107,7 +110,7 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const [acertando, setAcertando] = useState(false);
   const [revendoEstouro, setRevendoEstouro] = useState(false);
@@ -182,6 +185,16 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
           <div className="sub" style={{ marginTop: 2 }}>
             {lancamentos.length === 1 ? '1 lançamento' : `${lancamentos.length} lançamentos`}
           </div>
+        </section>
+      )}
+
+      {pagamentosPerdidos > 0 && (
+        <section className="aviso aviso-com-acoes" role="status" style={{ margin: '12px 16px 0' }}>
+          <span className="aviso-texto"><b>{pagamentosPerdidos === 1 ? '1 pagamento não chegou a tempo.' : `${pagamentosPerdidos} pagamentos não chegaram a tempo.`}</b> A ponte guarda por 48 horas. Confira com o banco para achar o que falta.</span>
+          <span className="acoes-do-aviso">
+            <button type="button" className="link" onClick={onDispensarPerdidos}>Já vi</button>
+            <button type="button" className="link" onClick={() => { onDispensarPerdidos(); onConferir(); }}>Conferir</button>
+          </span>
         </section>
       )}
 

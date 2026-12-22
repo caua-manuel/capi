@@ -15,6 +15,8 @@ export interface Pendente {
   valor: string;
   loja: string;
   cartao?: string;
+  /** Quando a ponte recebeu o pagamento, em milissegundos. */
+  em?: number;
 }
 
 export const ORIGEM_DO_APP = 'https://caua-manuel.github.io';

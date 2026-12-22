@@ -11,3 +11,11 @@ O Capi instalado salva o Pendente sozinho ao abrir: com a Categoria da Regra de 
 ## Campo opcional `cartao` (vários cartões, #112)
 
 O corpo do `POST /pagamento` aceita um terceiro campo, opcional: `cartao`, com a variável **Cartão ou Tíquete** da Transação. O Worker o guarda junto do Pendente (texto de até 60 caracteres; se vier inválido, o pagamento entra sem ele, sem ser recusado). O Capi instalado casa esse nome com um dos cartões do aparelho, nesta ordem: mesmo nome, um nome contido no outro (palavras inteiras), mesmos 4 últimos dígitos e mesmo banco. Empate ou nenhum casamento leva o gasto ao **Cartão padrão**. Atalhos sem o campo continuam funcionando e também usam o padrão. A URL de entrada não muda: `valor`, `loja` e `origem` seguem como estão, e o gasto lançado por ela vai para o padrão.
+
+## Data do pagamento e perdas (#132)
+
+A ponte entrega, junto de cada Pendente, o momento em que recebeu o pagamento (`em`, em milissegundos). Ele é calculado pelo prazo de expiração, então nada novo é guardado. O Lançamento usa essa data, não a do dia em que o Capi abriu.
+
+O total de Pendentes que expiraram vai no cabeçalho `X-Capi-Expirados` de `GET /pendentes/entrega`. O Capi mostra a perda uma vez e sugere a Conferência com o banco. Pendentes já lidos não contam como perdidos. A notificação do pagamento vale 48 horas, o mesmo prazo do Pendente.
+
+Atalhos já configurados e versões antigas do app continuam funcionando: o corpo da resposta é o mesmo, com um campo a mais.

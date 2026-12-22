@@ -518,3 +518,8 @@ a { color: var(--bl); text-decoration: none; }
 .linha-com-acao { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 
 .escolher-categoria { display: inline-block; padding: 2px 8px; border-radius: 10px; background: var(--blsf); color: var(--bl); font-weight: 600; }
+
+.aviso-com-acoes { flex-direction: column; align-items: stretch; gap: 4px; }
+.aviso-com-acoes .aviso-texto { display: block; }
+.acoes-do-aviso { display: flex; justify-content: flex-end; gap: 20px; }
+.acoes-do-aviso .link { width: auto; min-height: 44px; font-weight: 600; }

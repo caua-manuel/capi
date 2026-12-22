@@ -1,5 +1,5 @@
 import type { Lancamento } from '../dominio/lancamento';
-import type { PendenteDoAtalho } from '../dominio/pendente';
+import { dataDoPagamento, type PendenteDoAtalho } from '../dominio/pendente';
 import { CATEGORIAS_PADRAO, ID_OUTROS } from '../dominio/categorias';
 import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
@@ -90,7 +90,7 @@ export async function salvarPendentesSozinho(
       const categoriaId = aprendida && categorias.has(aprendida) ? aprendida : sugerir(pendente.loja);
       const lancamento: Lancamento = {
         id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId: categoriaId ?? ID_OUTROS, ...(categoriaId ? {} : { semCategoria: true }),
-        data, origem: 'applepay', criadoEm: new Date().toISOString(),
+        data: dataDoPagamento(pendente) ?? data, origem: 'applepay', criadoEm: new Date().toISOString(),
       };
       const cartaoId = cartaoDoPendente(pendente);
       if (cartaoId) lancamento.cartaoId = cartaoId;
