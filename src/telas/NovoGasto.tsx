@@ -86,7 +86,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
   }, [plano, categoriaAtual, leitura.valor, editando, data]);
 
   useEffect(() => {
-    if (!editando && !preenchimento) campo.current?.focus();
+    if (!editando && !preenchimento?.pendente) campo.current?.focus();
   }, [editando, preenchimento]);
 
   useEffect(() => {
@@ -233,7 +233,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
         </label>
 
         {erro && <p className="rotulo" role="alert">{erro}</p>}
-        <button type="button" className="botao-principal" disabled={salvando || (!pode && !dica)} aria-disabled={!pode} onClick={salvar} aria-describedby={dica ? 'dica-para-salvar' : undefined}>
+        <button type="button" className="botao-principal salvar-a-vista" disabled={salvando || (!pode && !dica)} aria-disabled={!pode} onClick={salvar} aria-describedby={dica ? 'dica-para-salvar' : undefined}>
           {editando ? 'Salvar alterações' : 'Salvar gasto'}
           <span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span>
         </button>

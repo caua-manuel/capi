@@ -65,6 +65,8 @@ import { Calendario } from './telas/Calendario';
 import { fecharMes, mesParaFechar } from './motor/fechamento';
 import { Fechamento } from './telas/Fechamento';
 import { fazerCheckin } from './motor/checkin';
+import { lojasFrequentes, type LojaFrequente } from './motor/lojas';
+import { LancarLoja } from './telas/LancarLoja';
 import { CheckIn } from './telas/CheckIn';
 import { DiaDoPagamento } from './telas/DiaDoPagamento';
 import { Lembretes } from './telas/Lembretes';
@@ -86,7 +88,7 @@ import { NovoGasto, type PreenchimentoDoGasto } from './telas/NovoGasto';
 import { centavosParaTexto, hoje, mesDe } from './telas/formato';
 import { navegar, rotaAtual, type Rota } from './telas/rotas';
 
-type Folha = { tipo: 'novo'; preenchimento?: PreenchimentoDoGasto } | { tipo: 'editar'; lancamento: Lancamento } | null;
+type Folha = { tipo: 'loja'; loja: LojaFrequente } | { tipo: 'novo'; preenchimento?: PreenchimentoDoGasto } | { tipo: 'editar'; lancamento: Lancamento } | null;
 
 /** Se o app abriu pela URL de entrada (ADR 0003), devolve o Novo gasto preenchido. */
 function folhaDaUrl(): Folha {
@@ -373,6 +375,8 @@ export function App() {
     });
   }, [onboarding, saida, fixos, faturas, cartoes, recentes]);
 
+  const frequentes = useMemo(() => lojasFrequentes(recentes, dataDeHoje), [recentes, dataDeHoje]);
+
   // Capi do dia: o Motor escolhe e a escolha fica fixa até o dia seguinte (no máximo uma mudança por dia).
   const [capiSalva, setCapiSalva] = useState<{ data: string; capi: CapiDoDia } | null | undefined>(undefined);
   useEffect(() => { void lerAjuste<{ data: string; capi: CapiDoDia }>('capi-do-dia').then((s) => setCapiSalva(s ?? null)); }, []);
@@ -546,7 +550,7 @@ export function App() {
     const lancamento = noCartao(gasto);
     const demais = outrasParcelas.map(noCartao);
     const loja = chaveDaLoja(lancamento.loja);
-    const novo = !folha || folha.tipo === 'novo';
+    const novo = !folha || folha.tipo !== 'editar';
     const salvo: GastoSalvo = {
       lancamentos: [lancamento, ...demais],
       regraAnterior: loja && Object.hasOwn(regras, loja) ? regras[loja] : undefined,
@@ -753,7 +757,7 @@ export function App() {
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} lojas={frequentes} onLancarLoja={(loja) => setFolha({ tipo: 'loja', loja })} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
           conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
@@ -770,7 +774,12 @@ export function App() {
       {atualizacao && mostraAvisoDeNovaVersao({ atualizacao, folhaAberta: Boolean(folhaAberta), outroAvisoNaTela: Boolean(salvamentos || gastoSalvo || apagados), dispensado: avisoDeVersaoDispensado }) && (
         <AvisoDeNovaVersao atualizacao={atualizacao} onDispensar={() => setAvisoDeVersaoDispensado(true)} />
       )}
-      {folhaAberta && (
+      {folhaAberta?.tipo === 'loja' && (
+        <LancarLoja loja={folhaAberta.loja} semana={saida?.semana ?? null} onSalvar={(l) => salvar(l)} onFechar={fechar}
+          nomeDaCategoria={folhaAberta.loja.categoriaId ? todas.find((c) => c.id === folhaAberta.loja.categoriaId)?.nome ?? 'Outros' : 'Categoria depois'}
+          onMaisOpcoes={() => setFolha({ tipo: 'novo', preenchimento: { texto: `${folhaAberta.loja.loja} `, origem: 'manual' } })} />
+      )}
+      {folhaAberta && folhaAberta.tipo !== 'loja' && (
         <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}
           cartaoInicial={folhaAberta.tipo === 'editar' ? cartaoDe(folhaAberta.lancamento.cartaoId, cartoes)
