@@ -5,6 +5,8 @@ import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
 import type { Plano } from '../motor/plano';
 import type { LojaFrequente } from '../motor/lojas';
+import type { RespostaDoBanco } from '../motor/uso';
+import { RESPOSTAS_DO_BANCO } from './MeuUso';
 import type { ValorDaSemana } from '../motor/semana';
 import type { RespostaDoEstouro } from '../dominio/limiteDaFatura';
 import { AcertarSemana, CartaoDaSemana, PerguntaDoEstouro } from './CartaoDaSemana';
@@ -34,6 +36,9 @@ interface Props {
   nomeDoCartao?: string;
   /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
   onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
+  /** Pergunta do domingo, uma vez por semana (Meu uso). */
+  perguntarDoBanco: boolean;
+  onResponderDoBanco: (resposta: RespostaDoBanco) => Promise<void>;
   /** Até três Lojas para lançar com um toque e o valor. */
   lojas: readonly LojaFrequente[];
   onLancarLoja: (loja: LojaFrequente) => void;
@@ -114,7 +119,7 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, lojas, onLancarLoja, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, perguntarDoBanco, onResponderDoBanco, lojas, onLancarLoja, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const [acertando, setAcertando] = useState(false);
   const [revendoEstouro, setRevendoEstouro] = useState(false);
@@ -193,6 +198,15 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
           <div className="num numero-hero"><Valor centavos={total} semCentavos /></div>
           <div className="sub" style={{ marginTop: 2 }}>
             {lancamentos.length === 1 ? '1 lançamento' : `${lancamentos.length} lançamentos`}
+          </div>
+        </section>
+      )}
+
+      {perguntarDoBanco && semana && (
+        <section className="cartao" aria-label="Pergunta da semana">
+          <h2 className="titulo">Nesta semana, olhou aqui antes do banco?</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {RESPOSTAS_DO_BANCO.map(([id, nome]) => <button key={id} type="button" className="chip" onClick={() => void onResponderDoBanco(id)}>{nome}</button>)}
           </div>
         </section>
       )}

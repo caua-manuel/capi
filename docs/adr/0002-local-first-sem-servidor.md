@@ -11,6 +11,7 @@ A ponte recebe o valor e a Loja de cada pagamento como um Pendente. O Capi confi
 - Além dos Pendentes do Apple Pay, a ponte opcional entrega três tipos de Avisos por Web Push no Capi instalado: Teto de Categoria em 80% e 100%, Fatura a três dias do fechamento e resumo de domingo às 20h. Cada tipo começa desligado e pode ser ativado em Ajustes. Os Lembretes do Atalhos continuam locais.
 - O aparelho calcula a agenda e envia somente o texto já formatado e o horário de cada Aviso. A inscrição existente e o Código do aparelho são reutilizados. O Durable Object usa o hash da inscrição para entregar o Web Push e uma expiração de sete dias. A agenda é substituída ao atualizar preferências ou valores, e cada texto é apagado após o envio, expiração ou revogação. O Worker não calcula valores e não registra texto, horário ou acessos em logs.
 - A notificação do pagamento é calculada no aparelho (ADR 0005). O servidor não recebe renda, Limite nem o que resta na semana.
+- As medidas de Meu uso (aberturas, conferências e a pergunta do domingo) ficam só no aparelho. Não vão para a ponte nem para o backup, e a pessoa pode apagá-las.
 - O modo discreto oculta valores no texto dos Avisos. Os totais da Fatura e da semana refletem a última sincronização do Capi instalado antes do envio.
 - Open Finance (Pluggy e similares) exige uma chave secreta guardada num servidor, então fica fora do MVP.
 - O motor financeiro é um módulo puro, separado da tela, e pode ser testado sem navegador.

@@ -12,6 +12,8 @@ vi.mock('workbox-expiration', () => ({ ExpirationPlugin: class { constructor(pub
 const { textoDoTeste, textoDoRecibo } = vi.hoisted(() => ({ textoDoTeste: vi.fn(), textoDoRecibo: vi.fn() }));
 vi.mock('./recibo', () => ({ textoDoTeste, textoDoRecibo }));
 
+vi.mock('./repositorio/uso', () => ({ anotarNotificacao: vi.fn(async () => {}), anotarToque: vi.fn(async () => {}) }));
+
 const escopo = 'https://caua-manuel.github.io/capi/';
 let rotas: unknown[] = [];
 const ouvintes = new Map<string, (evento: object) => void>();

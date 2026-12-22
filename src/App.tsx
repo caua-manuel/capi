@@ -67,6 +67,9 @@ import { Fechamento } from './telas/Fechamento';
 import { fazerCheckin } from './motor/checkin';
 import { lojasFrequentes, type LojaFrequente } from './motor/lojas';
 import { LancarLoja } from './telas/LancarLoja';
+import { perguntarDoBanco, USO_VAZIO, type Uso } from './motor/uso';
+import { anotarAbertura, anotarConferencia, anotarRespostaDoBanco, apagarUso } from './repositorio/uso';
+import { MeuUso } from './telas/MeuUso';
 import { CheckIn } from './telas/CheckIn';
 import { DiaDoPagamento } from './telas/DiaDoPagamento';
 import { Lembretes } from './telas/Lembretes';
@@ -375,6 +378,23 @@ export function App() {
     });
   }, [onboarding, saida, fixos, faturas, cartoes, recentes]);
 
+  // Meu uso: cada volta ao Capi é anotada só no aparelho.
+  const [uso, setUso] = useState<Uso>(USO_VAZIO);
+  const [primeiroGasto, setPrimeiroGasto] = useState<number | undefined>();
+  useEffect(() => {
+    const anotar = () => {
+      if (document.visibilityState === 'hidden') return;
+      void (async () => {
+        const criados = (await listarLancamentos()).map((l) => Date.parse(l.criadoEm)).filter(Number.isFinite);
+        setPrimeiroGasto(criados.length ? Math.min(...criados) : undefined);
+        setUso(await anotarAbertura(criados.length > 0));
+      })().catch(() => { /* A medida é opcional: o Capi segue sem ela. */ });
+    };
+    anotar();
+    document.addEventListener('visibilitychange', anotar);
+    return () => document.removeEventListener('visibilitychange', anotar);
+  }, []);
+
   const frequentes = useMemo(() => lojasFrequentes(recentes, dataDeHoje), [recentes, dataDeHoje]);
 
   // Capi do dia: o Motor escolhe e a escolha fica fixa até o dia seguinte (no máximo uma mudança por dia).
@@ -480,9 +500,10 @@ export function App() {
   }
 
   async function registrarConferencia(cartaoId: string, diferenca: number) {
-    const novas = [...conferencias, { cartaoId, data: hoje(), diferenca }].slice(-100);
+    const novas = [...conferencias, { cartaoId, data: hoje() }].slice(-100);
     await gravarAjuste('conferencias', novas);
     setConferencias(novas);
+    setUso(await anotarConferencia(hoje(), diferenca));
   }
 
   async function acertarSemana(limite: number, valorNoBanco: number | null) {
@@ -725,6 +746,7 @@ export function App() {
           onAceitar={(cartaoId, valor) => guardarAjustesDaFatura(aceitarAjuste(entradaDoMotor, cartaoId, valor, crypto.randomUUID()))}
           onDesfazer={(id) => guardarAjustesDaFatura(ajustesDaFatura.filter((a) => a.id !== id))} />
       )}
+      {rota === 'meu-uso' && <MeuUso uso={uso} primeiroGasto={primeiroGasto} onApagar={async () => { await apagarUso(); setUso(USO_VAZIO); }} />}
       {rota === 'cartoes' && (
         <Cartoes cartoes={cartoes}
           onSalvar={(c) => { setCartoes(c); void salvarCartoes(c).then(recarregar); }}
@@ -757,7 +779,7 @@ export function App() {
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} lojas={frequentes} onLancarLoja={(loja) => setFolha({ tipo: 'loja', loja })} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} perguntarDoBanco={perguntarDoBanco(uso, dataDeHoje)} onResponderDoBanco={async (r) => setUso(await anotarRespostaDoBanco(dataDeHoje, r))} lojas={frequentes} onLancarLoja={(loja) => setFolha({ tipo: 'loja', loja })} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
           conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
