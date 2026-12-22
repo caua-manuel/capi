@@ -51,3 +51,9 @@ export function casarCartao(nomeDoAtalho: string | undefined, cartoes: readonly 
   }
   return null;
 }
+
+/** O banco que aparece no nome do cartão ("Itaú da Ana" é Itaú); sem nenhum, 'outro'. */
+export function bancoPeloNome(nome: string): Banco {
+  const texto = palavras(nome);
+  return BANCO_NO_NOME.find(([, padrao]) => padrao.test(texto))?.[0] ?? 'outro';
+}

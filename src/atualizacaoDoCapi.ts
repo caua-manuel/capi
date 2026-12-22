@@ -1,5 +1,51 @@
 export type AtualizacaoDoCapi = { aplicar: () => void; aplicando: boolean };
 
+/** O aviso "Nova versão do Capi" fica fora do caminho do rascunho e dos outros avisos. */
+export function mostraAvisoDeNovaVersao({ atualizacao, folhaAberta, outroAvisoNaTela, dispensado }: {
+  atualizacao: AtualizacaoDoCapi | null; folhaAberta: boolean; outroAvisoNaTela: boolean; dispensado: boolean;
+}): boolean {
+  if (!atualizacao || folhaAberta) return false;
+  if (atualizacao.aplicando) return true;
+  return !dispensado && !outroAvisoNaTela;
+}
+
+export type ResultadoDaProcura = 'nova' | 'em-dia' | 'sem-conexao' | 'indisponivel';
+
+const ESPERA_DA_INSTALACAO = 30_000;
+
+function esperarInstalar(worker: ServiceWorker): Promise<void> {
+  return new Promise((resolver) => {
+    const prazo = setTimeout(terminar, ESPERA_DA_INSTALACAO);
+    function terminar() {
+      clearTimeout(prazo);
+      worker.removeEventListener('statechange', aoMudar);
+      resolver();
+    }
+    function aoMudar() {
+      if (worker.state !== 'installing') terminar();
+    }
+    worker.addEventListener('statechange', aoMudar);
+  });
+}
+
+/** Procura uma versão nova agora (botão "Atualizar Capi" de Ajustes). Não toca nos dados. */
+export async function procurarAtualizacao(): Promise<ResultadoDaProcura> {
+  const worker = navigator.serviceWorker;
+  if (!worker) return 'indisponivel';
+  const registro = await worker.getRegistration().catch(() => undefined);
+  if (!registro) return 'indisponivel';
+  if (registro.waiting) return 'nova';
+  if (!navigator.onLine) return 'sem-conexao';
+  try {
+    await registro.update();
+  } catch {
+    return 'sem-conexao';
+  }
+  const instalando = registro.installing;
+  if (instalando) await esperarInstalar(instalando);
+  return registro.waiting ? 'nova' : 'em-dia';
+}
+
 export function acompanharAtualizacao(
   aoMudar: (atualizacao: AtualizacaoDoCapi | null) => void,
   podeRecarregar: () => boolean,
