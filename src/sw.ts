@@ -6,6 +6,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { CacheFirst } from 'workbox-strategies';
 import { textoDoRecibo, textoDoTeste } from './recibo';
 import { fecharBanco } from './repositorio/banco';
+import { anotarNotificacao, anotarToque } from './repositorio/uso';
 import { hoje } from './telas/formato';
 
 declare const self: ServiceWorkerGlobalScope & { __WB_MANIFEST: (string | { url: string; revision: string | null })[] };
@@ -67,8 +68,8 @@ self.addEventListener('push', (evento) => {
       ...(tag ? { tag } : {}),
       icon: new URL('icone-192.png', self.registration.scope).href,
     });
-    if (!ehTeste && !pagamento) return;
     // Solta o banco, para não travar uma atualização do Capi, e mostra o gasto novo se ele estiver aberto.
+    await anotarNotificacao().catch(() => {});
     await fecharBanco().catch(() => {});
     if (!pagamento) return;
     const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -79,6 +80,8 @@ self.addEventListener('push', (evento) => {
 self.addEventListener('notificationclick', (evento) => {
   evento.notification.close();
   evento.waitUntil((async () => {
+    // Antes de abrir o Capi, para ele saber que veio da notificação.
+    await calcularTexto(async () => { await anotarToque(); return null; });
     const escopo = self.registration.scope;
     const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const janela = janelas.find(({ url }) => url.startsWith(escopo));

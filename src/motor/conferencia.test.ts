@@ -78,7 +78,7 @@ describe('Importar a Fatura depois', () => {
 
 describe('Última conferência', () => {
   it('é a mais recente do cartão', () => {
-    const lista = [{ cartaoId: 'principal', data: '2026-12-06', diferenca: 0 }, { cartaoId: 'principal', data: '2026-12-13', diferenca: 6400 }, { cartaoId: 'b', data: '2026-12-14', diferenca: 0 }];
+    const lista = [{ cartaoId: 'principal', data: '2026-12-06' }, { cartaoId: 'principal', data: '2026-12-13' }, { cartaoId: 'b', data: '2026-12-14' }];
     expect(ultimaConferencia(lista, 'principal')).toBe('2026-12-13');
     expect(ultimaConferencia([], 'principal')).toBeNull();
   });

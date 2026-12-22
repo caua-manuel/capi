@@ -11,6 +11,9 @@ const ITERACOES = 250_000;
 const STORES_COM_ID = ['lancamentos', 'categorias', 'fixos', 'metas', 'faturas'] as const;
 const STORES_CHAVE_VALOR = ['ajustes', 'regras'] as const;
 
+/** Medidas e sinais deste aparelho: não vão para o arquivo e restaurar não mexe nelas. */
+const SO_DO_APARELHO: readonly string[] = ['meu-uso', 'meu-uso-sinais', 'recebidos-por-push'];
+
 interface Conteudo {
   ajustes: [string, unknown][];
   regras: [string, string][];
@@ -66,7 +69,7 @@ async function lerConteudo(): Promise<Conteudo> {
     tx.objectStore('lancamentos').getAll(), tx.objectStore('categorias').getAll(), tx.objectStore('fixos').getAll(),
     tx.objectStore('metas').getAll(), tx.objectStore('faturas').getAll(),
   ]);
-  return { ajustes, regras: regras as [string, string][], lancamentos, categorias, fixos, metas, faturas };
+  return { ajustes: ajustes.filter(([chave]) => !SO_DO_APARELHO.includes(chave)), regras: regras as [string, string][], lancamentos, categorias, fixos, metas, faturas };
 }
 
 /** O arquivo de backup com todos os dados; com senha, o conteúdo sai criptografado (AES-GCM). */
@@ -115,8 +118,10 @@ export async function restaurarArquivoDeBackup(texto: string, senha?: string): P
 
   const db = await abrirBanco();
   const tx = db.transaction([...STORES_CHAVE_VALOR, ...STORES_COM_ID], 'readwrite');
+  const guardados = await Promise.all(SO_DO_APARELHO.map(async (chave) => [chave, await tx.objectStore('ajustes').get(chave)] as const));
   await Promise.all([...STORES_CHAVE_VALOR, ...STORES_COM_ID].map((nome) => tx.objectStore(nome).clear()));
-  for (const [chave, valor] of conteudo.ajustes) await tx.objectStore('ajustes').put(valor, chave);
+  for (const [chave, valor] of conteudo.ajustes) if (!SO_DO_APARELHO.includes(chave)) await tx.objectStore('ajustes').put(valor, chave);
+  for (const [chave, valor] of guardados) if (valor !== undefined) await tx.objectStore('ajustes').put(valor, chave);
   for (const [loja, valor] of conteudo.regras ?? []) {
     const chave = chaveDaLoja(loja);
     if (chave) await tx.objectStore('regras').put(valor, chave);

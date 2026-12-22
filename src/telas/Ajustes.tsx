@@ -161,6 +161,7 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
       </Grupo>
 
       <Grupo titulo="Sobre o Capi">
+        <Linha icone="grafico" titulo="Meu uso" descricao="Quantos dias você abriu o Capi, só neste aparelho" fim={seta} onClick={() => navegar('meu-uso')} />
         <Linha icone="repetir" titulo="Atualizar Capi" descricao={descricaoDaVersao} fim={seta} onClick={() => void atualizarCapi()} />
       </Grupo>
 

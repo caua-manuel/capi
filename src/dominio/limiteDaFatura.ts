@@ -30,6 +30,4 @@ export type RespostasDoEstouro = Readonly<Record<string, RespostaDoEstouro>>;
 export interface Conferencia {
   cartaoId: string;
   data: string;
-  /** Banco menos Capi, antes do Ajuste. */
-  diferenca: Centavos;
 }
