@@ -142,7 +142,7 @@ function separarCompromissos(e: EntradaDaSemana, ciclo: { de: string; ate: strin
       .reduce((m, a) => (a.data > m ? a.data : m), '');
     // O valor informado pelo banco já inclui o Recorrente com data passada.
     for (const { origem, valor, data } of itens) {
-      if (origem === 'lancamento' || (origem === 'recorrente' && data <= ultimoAjuste)) continue;
+      if (origem === 'lancamento' || origem === 'ajuste' || (origem === 'recorrente' && data <= ultimoAjuste)) continue;
       compromissos.push({ origem, valor, data, cartaoId: cartao.id });
     }
 

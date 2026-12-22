@@ -33,6 +33,9 @@ interface Props {
   nomeDoCartao?: string;
   /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
   onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
+  /** Dia da última conferência com o banco no Cartão padrão. */
+  conferidoEm: string | null;
+  onConferir: () => void;
   onEscolherEstouro: (fechamento: string, resposta: RespostaDoEstouro) => Promise<void>;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
@@ -104,7 +107,7 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const [acertando, setAcertando] = useState(false);
   const [revendoEstouro, setRevendoEstouro] = useState(false);
@@ -156,6 +159,13 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
       {semana ? (
         <>
           <CartaoDaSemana semana={semana} onAcertar={() => setAcertando(true)} onReverEstouro={() => setRevendoEstouro(true)} />
+          {semana.limiteConfirmado && semana.ciclo.doCartao && !acertando && (
+            <button type="button" className="linha-conferir" onClick={onConferir}>
+              <Icone nome="check" tamanho={18} />
+              <span className="titulo">Conferir com o banco</span>
+              <span className="rotulo">{conferidoEm ? `Última: ${rotuloDaData(conferidoEm)}` : 'Ainda não conferi'}</span>
+            </button>
+          )}
           {semana.estouro && (revendoEstouro || !semana.estouro.resposta) && (
             <PerguntaDoEstouro estouro={semana.estouro} onEscolher={async (r) => { await onEscolherEstouro(semana.estouro!.fechamento, r); setRevendoEstouro(false); }} />
           )}

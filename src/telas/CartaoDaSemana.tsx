@@ -116,7 +116,7 @@ export function AcertarSemana({ semana: s, nomeDoCartao, onSalvar, onFechar }: {
         Salvar
         <span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span>
       </button>
-      {onFechar && <button type="button" className="link" style={{ textAlign: 'center' }} onClick={onFechar}>Agora não</button>}
+      {onFechar && <button type="button" className="link" style={{ width: '100%', textAlign: 'center' }} onClick={onFechar}>Agora não</button>}
     </section>
   );
 }

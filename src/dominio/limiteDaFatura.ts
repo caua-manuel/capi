@@ -25,3 +25,11 @@ export type RespostaDoEstouro = 'semanas' | 'guardar';
 
 /** Uma resposta por Fatura fechada; a chave é a data do fechamento. */
 export type RespostasDoEstouro = Readonly<Record<string, RespostaDoEstouro>>;
+
+/** Uma comparação com o valor que o banco mostrou. */
+export interface Conferencia {
+  cartaoId: string;
+  data: string;
+  /** Banco menos Capi, antes do Ajuste. */
+  diferenca: Centavos;
+}

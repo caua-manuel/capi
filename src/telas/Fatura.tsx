@@ -159,6 +159,7 @@ export function Fatura({ previsao: total, previsoes, cartoes, selecionado, onSel
               </section>
             )}
             {!todos && <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={verLancamentos}>Ver lançamentos</button>}
+            <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={() => navegar('conferir')}>Conferir com o banco</button>
             <button type="button" className="botao-secundario" style={{ marginTop: 12 }} onClick={() => navegar('importar-fatura')}>Importar PDF da fatura</button>
             {evolucao && !doCartao && <Evolucao evolucao={evolucao} />}
             <p className="rotulo" style={{ margin: '12px 8px 0' }}>

@@ -22,8 +22,10 @@ import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
 import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, informarFatura, type EntradaDoMotor } from './motor';
-import type { AjusteDaFatura, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from './dominio/limiteDaFatura';
+import type { AjusteDaFatura, Conferencia, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from './dominio/limiteDaFatura';
 import { informarLimite } from './motor/semana';
+import { aceitarAjuste, diferencaDoBanco, semAjustesDaFatura, ultimaConferencia } from './motor/conferencia';
+import { Conferir } from './telas/Conferir';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
 import { PossoComprar } from './telas/PossoComprar';
 import { somarDias, somarMeses } from './motor/datas';
@@ -210,6 +212,7 @@ export function App() {
   useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
   // O Limite da Fatura confirmado e as diferenças informadas entre o banco e o Capi.
   const [limitesDaFatura, setLimitesDaFatura] = useState<LimiteDaFatura[]>([]);
+  const [conferencias, setConferencias] = useState<Conferencia[]>([]);
   const [respostasDoEstouro, setRespostasDoEstouro] = useState<RespostasDoEstouro>({});
   const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
   const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
@@ -226,15 +229,16 @@ export function App() {
   }, []);
 
   const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros] = await Promise.all([
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
       lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
-      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'),
+      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<Conferencia[]>('conferencias'),
     ]);
     setLimitesDaFatura(limites ?? []);
     setAjustesDaFatura(ajustes ?? []);
     setRespostasDoEstouro(estouros ?? {});
+    setConferencias(conferidas ?? []);
     setLancamentos(lista);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
@@ -466,11 +470,22 @@ export function App() {
     navegar('diagnostico', true);
   }
 
+  async function guardarAjustesDaFatura(novos: AjusteDaFatura[]) {
+    await gravarAjuste('ajustes-da-fatura', novos);
+    setAjustesDaFatura(novos);
+  }
+
+  async function registrarConferencia(cartaoId: string, diferenca: number) {
+    const novas = [...conferencias, { cartaoId, data: hoje(), diferenca }].slice(-100);
+    await gravarAjuste('conferencias', novas);
+    setConferencias(novas);
+  }
+
   async function acertarSemana(limite: number, valorNoBanco: number | null) {
     if (entradaDoMotor && cartao && valorNoBanco !== null) {
       const novos = informarFatura(entradaDoMotor, cartao.id, valorNoBanco, crypto.randomUUID());
-      await gravarAjuste('ajustes-da-fatura', novos);
-      setAjustesDaFatura(novos);
+      await registrarConferencia(cartao.id, diferencaDoBanco(entradaDoMotor, cartao.id, valorNoBanco));
+      await guardarAjustesDaFatura(novos);
     }
     const limites = informarLimite(limitesDaFatura, limite, hoje());
     await gravarAjuste('limites-da-fatura', limites);
@@ -691,6 +706,7 @@ export function App() {
           onConfirmar={async ({ fatura, lancamentos: aGravar, regras: novasRegras }, cartaoNovo) => {
             if (cartaoNovo) await salvarCartoes({ cartoes: [...cartoes.cartoes, cartaoNovo], padrao: cartoes.padrao ?? cartaoNovo.id });
             await gravarImportacao(fatura, aGravar, novasRegras);
+            if (fatura.cartaoId) await gravarAjuste('ajustes-da-fatura', semAjustesDaFatura(ajustesDaFatura, fatura.cartaoId, periodoDaFatura(fatura.fechamento)));
             await recarregar();
           }} />
       )}
@@ -699,6 +715,11 @@ export function App() {
           mensagem={historicoDaFatura === 'erro' ? 'Não consegui abrir os lançamentos. Volte à Fatura e tente de novo.'
             : !cartao && onboarding !== null ? 'Configure as datas do cartão na Fatura.' : 'Carregando lançamentos…'}
           onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
+      )}
+      {rota === 'conferir' && entradaDoMotor && (
+        <Conferir entrada={entradaDoMotor} cartoes={cartoes} ajustes={ajustesDaFatura} onConferir={registrarConferencia} onLancar={() => setFolha({ tipo: 'novo' })}
+          onAceitar={(cartaoId, valor) => guardarAjustesDaFatura(aceitarAjuste(entradaDoMotor, cartaoId, valor, crypto.randomUUID()))}
+          onDesfazer={(id) => guardarAjustesDaFatura(ajustesDaFatura.filter((a) => a.id !== id))} />
       )}
       {rota === 'cartoes' && (
         <Cartoes cartoes={cartoes}
@@ -732,7 +753,8 @@ export function App() {
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro}
+          conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}

@@ -68,6 +68,14 @@ _Evitar_: orçamento, limite do cartão (o limite de crédito do banco)
 A parte do Limite da Fatura que cabe aos dias da semana, de segunda a domingo ou até a Fatura fechar. É o número principal do Capi. O que sobra dele é o **Resta**.
 _Evitar_: saldo, limite semanal
 
+**Conferência**:
+A comparação entre o total da Fatura aberta que o banco mostra e o total que o Capi tem. Pix e débito ficam de fora.
+_Evitar_: Conciliação (essa junta linhas da Fatura importada), sincronização
+
+**Ajuste**:
+A diferença aceita numa Conferência. O primeiro de um cartão corrige o começo; os outros descontam da semana. Sai quando a Fatura daquele ciclo é importada.
+_Evitar_: correção, lançamento de ajuste
+
 **Folga**:
 O que sobra do Limite da Fatura além do ritmo do ciclo. Aparece à parte e não aumenta as semanas seguintes.
 _Evitar_: sobra (a Sobra é do Diagnóstico), saldo extra
