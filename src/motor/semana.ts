@@ -1,5 +1,5 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
-import type { AjusteDaFatura, LimiteDaFatura } from '../dominio/limiteDaFatura';
+import type { AjusteDaFatura, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 import { cartaoDe, type CartoesDoUsuario } from '../dominio/cartao';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
@@ -10,13 +10,27 @@ import { cicloDaFatura, noCartao, preverFatura } from './previsao';
 import { detectarRecorrentes } from './recorrentes';
 import { dataDoSalario } from './salario';
 
+/** A Fatura anterior fechou acima do Limite. */
+export interface EstouroDaFatura {
+  fechamento: string;
+  valor: Centavos;
+  /** Nula até a pessoa escolher; enquanto isso, sai das próximas semanas. */
+  resposta: RespostaDoEstouro | null;
+  /** O efeito de cada escolha: a semana de 7 dias e quanto sobra para guardar. */
+  opcoes: Record<RespostaDoEstouro, { porSemana: Centavos; guardar: Centavos }>;
+}
+
 export interface ValorDaSemana {
   /** Do dia seguinte a um fechamento até o próximo. Sem cartão, de um salário ao outro (ou o mês). */
   ciclo: { de: string; ate: string; doCartao: boolean };
   /** Termina no domingo ou no fechamento, o que vier antes. */
   semana: { de: string; ate: string; dias: number };
   diasDoCiclo: number;
+  /** Já sem o estouro levado da Fatura anterior. */
   limite: Centavos;
+  estouro: EstouroDaFatura | null;
+  /** O que a Fatura anterior tirou do Limite deste ciclo. */
+  levado: Centavos;
   /** Falso enquanto o Limite é só a sugestão do Motor. */
   limiteConfirmado: boolean;
   /** Parcelas, Recorrentes e Fixos no cartão deste ciclo, já cobrados ou não. */
@@ -39,6 +53,9 @@ export interface EntradaDaSemana {
   hoje: string;
   limiteSugerido: Centavos;
   limites: readonly LimiteDaFatura[];
+  /** Renda menos os Fixos fora do cartão, as Dívidas e os Anuais: o que se divide entre a Fatura e guardar. */
+  disponivel: Centavos;
+  respostasDoEstouro: RespostasDoEstouro;
   diaDoSalario?: number;
   cartoes?: CartoesDoUsuario;
   lancamentos: readonly Lancamento[];
@@ -146,21 +163,52 @@ function separarCompromissos(e: EntradaDaSemana, ciclo: { de: string; ate: strin
   return { compromissos, livres };
 }
 
+function cicloDe(e: EntradaDaSemana, hoje: string) {
+  const padrao = e.cartoes?.cartoes.find((c) => c.id === e.cartoes?.padrao);
+  return { ...(padrao ? cicloDaFatura(hoje, padrao) : cicloSemCartao(hoje, e.diaDoSalario)), doCartao: Boolean(padrao) };
+}
+
+/** Quanto o ciclo que já fechou passou do Limite dele, e quanto disso vai para o ciclo seguinte. */
+function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centavos; levado: Centavos } {
+  const base = limiteNoCiclo(e.limites, fechamento);
+  if (base === undefined) return { valor: 0, levado: 0 };
+  const { de, ate } = cicloDe(e, fechamento);
+  const limite = base - estouroDoCiclo(e, somarDias(de, -1)).levado;
+  const { compromissos, livres } = separarCompromissos({ ...e, hoje: ate }, { de, ate });
+  // Recorrente que não foi cobrado não virou gasto.
+  const gasto = somar(compromissos.filter((c) => c.origem !== 'recorrente')) + somar(livres)
+    + somar(e.ajustes.filter((a) => a.data >= de && a.data <= ate));
+  const valor = Math.max(0, gasto - limite);
+  const guardar = Math.max(0, e.disponivel - base);
+  return { valor, levado: e.respostasDoEstouro[fechamento] === 'guardar' ? Math.max(0, valor - guardar) : valor };
+}
+
 /** Quanto ainda dá para gastar até domingo, dentro do Limite da Fatura. */
 export function valorDaSemana(e: EntradaDaSemana): ValorDaSemana {
-  const padrao = e.cartoes?.cartoes.find((c) => c.id === e.cartoes?.padrao);
-  const { de, ate } = padrao ? cicloDaFatura(e.hoje, padrao) : cicloSemCartao(e.hoje, e.diaDoSalario);
+  const { de, ate, doCartao } = cicloDe(e, e.hoje);
   const semana = semanasDoCiclo({ de, ate }).find((s) => e.hoje >= s.de && e.hoje <= s.ate)!;
   const dias = contarDias(semana.de, semana.ate);
   const diasDoCiclo = contarDias(de, ate);
   const diasQueFaltam = contarDias(semana.de, ate);
 
   const confirmado = limiteNoCiclo(e.limites, ate);
-  const limite = confirmado ?? e.limiteSugerido;
+  const base = confirmado ?? e.limiteSugerido;
+  const fechamento = somarDias(de, -1);
+  const { valor: estourou, levado } = estouroDoCiclo(e, fechamento);
+  const limite = base - levado;
   const separados = separarCompromissos(e, { de, ate });
   const { livres } = separados;
   const compromissos = somar(separados.compromissos);
   const paraGastar = limite - compromissos;
+  const guardar = Math.max(0, e.disponivel - base);
+  const porSemana = (tirado: Centavos) => Math.floor((Math.max(0, base - tirado - compromissos) * 7) / diasDoCiclo);
+  const estouro: EstouroDaFatura | null = estourou > 0 ? {
+    fechamento, valor: estourou, resposta: e.respostasDoEstouro[fechamento] ?? null,
+    opcoes: {
+      semanas: { porSemana: porSemana(estourou), guardar },
+      guardar: { porSemana: porSemana(Math.max(0, estourou - guardar)), guardar: Math.max(0, guardar - estourou) },
+    },
+  } : null;
 
   const ajustes = e.ajustes.filter((a) => a.data >= de && a.data <= e.hoje);
   const saidas = [...livres.filter((l) => l.data <= e.hoje), ...ajustes.filter((a) => !a.inicial)];
@@ -172,8 +220,8 @@ export function valorDaSemana(e: EntradaDaSemana): ValorDaSemana {
   const valor = Math.floor(Math.min((Math.max(0, paraGastar) * dias) / diasDoCiclo, (Math.max(0, livre) * dias) / diasQueFaltam));
   const resta = valor - gasto;
   return {
-    ciclo: { de, ate, doCartao: Boolean(padrao) }, semana: { ...semana, dias }, diasDoCiclo,
-    limite, limiteConfirmado: confirmado !== undefined, compromissos, paraGastar, gastoAntes,
+    ciclo: { de, ate, doCartao }, semana: { ...semana, dias }, diasDoCiclo,
+    limite, estouro, levado, limiteConfirmado: confirmado !== undefined, compromissos, paraGastar, gastoAntes,
     valor, gasto, resta, porDia: Math.floor(Math.max(0, resta) / contarDias(e.hoje, semana.ate)),
     folga: Math.max(0, Math.floor(livre - ritmo * diasQueFaltam)),
     motivo: paraGastar <= 0 ? 'compromissos-passam-do-limite' : livre <= 0 ? 'limite-ja-usado' : null,

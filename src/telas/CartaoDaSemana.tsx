@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { CampoDinheiro } from '../componentes/CampoDinheiro';
 import { Icone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
-import type { ValorDaSemana } from '../motor/semana';
+import type { EstouroDaFatura, ValorDaSemana } from '../motor/semana';
+import type { RespostaDoEstouro } from '../dominio/limiteDaFatura';
 import { Valor } from './discreto';
 
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
@@ -19,7 +20,7 @@ function Linha({ nome, valor, forte }: { nome: string; valor: Centavos; forte?: 
 }
 
 /** O número principal do Capi. A conta abre em um toque. */
-export function CartaoDaSemana({ semana: s, onAcertar }: { semana: ValorDaSemana; onAcertar: () => void }) {
+export function CartaoDaSemana({ semana: s, onAcertar, onReverEstouro }: { semana: ValorDaSemana; onAcertar: () => void; onReverEstouro: () => void }) {
   const passou = s.resta < 0;
   const uso = s.valor > 0 ? Math.min(100, (s.gasto / s.valor) * 100) : s.gasto > 0 ? 100 : 0;
   return (
@@ -37,7 +38,8 @@ export function CartaoDaSemana({ semana: s, onAcertar }: { semana: ValorDaSemana
           </span>
         </summary>
         <dl className="conta-do-dia">
-          <Linha nome={s.ciclo.doCartao ? 'Limite da Fatura' : 'Limite do ciclo'} valor={s.limite} />
+          <Linha nome={s.ciclo.doCartao ? 'Limite da Fatura' : 'Limite do ciclo'} valor={s.limite + s.levado} />
+          {s.levado > 0 && <Linha nome="Menos o que passou na Fatura anterior" valor={s.levado} />}
           <Linha nome="Menos Parcelas, assinaturas e Fixos no cartão" valor={s.compromissos} />
           <Linha nome="Menos o gasto antes desta semana" valor={s.gastoAntes} />
           <Linha nome={`Cabe nestes ${s.semana.dias} dias`} valor={s.valor} forte />
@@ -45,6 +47,7 @@ export function CartaoDaSemana({ semana: s, onAcertar }: { semana: ValorDaSemana
           <Linha nome={passou ? 'Passou' : 'Resta'} valor={Math.abs(s.resta)} forte />
           {s.folga > 0 && <Linha nome="Folga até a Fatura fechar, à parte" valor={s.folga} />}
         </dl>
+        {s.estouro?.resposta && <button type="button" className="link hero-link" onClick={onReverEstouro}>Mudar de onde sai o que passou</button>}
         <button type="button" className="link hero-link" onClick={onAcertar}>Mudar o Limite ou o valor da Fatura</button>
       </details>
       {s.motivo && (
@@ -54,6 +57,29 @@ export function CartaoDaSemana({ semana: s, onAcertar }: { semana: ValorDaSemana
             : 'O Limite deste ciclo já foi usado. Ele recomeça quando a Fatura fechar.'}
         </p>
       )}
+    </section>
+  );
+}
+
+/** A Fatura fechou acima do Limite: a pessoa escolhe de onde sai a diferença, vendo o efeito antes. */
+export function PerguntaDoEstouro({ estouro: e, onEscolher }: { estouro: EstouroDaFatura; onEscolher: (r: RespostaDoEstouro) => Promise<void> }) {
+  const [erro, setErro] = useState(false);
+  const escolher = (r: RespostaDoEstouro) => { setErro(false); void onEscolher(r).catch(() => setErro(true)); };
+  const opcoes: { id: RespostaDoEstouro; titulo: string }[] = [
+    { id: 'semanas', titulo: 'Das próximas semanas' }, { id: 'guardar', titulo: 'Do que eu ia guardar' },
+  ];
+  return (
+    <section className="cartao linha-form" aria-label="Fatura acima do Limite">
+      <h2 className="titulo">A Fatura que fechou em {ddmm(e.fechamento)} passou <Valor centavos={e.valor} semCentavos /> do Limite</h2>
+      <p className="texto-2" style={{ margin: 0 }}>De onde sai essa diferença?</p>
+      {opcoes.map(({ id, titulo }) => (
+        <button key={id} type="button" className="opcao-com-efeito" aria-pressed={e.resposta === id} onClick={() => escolher(id)}>
+          <span className="titulo">{titulo}</span>
+          <span className="texto-2">Semana de <Valor centavos={e.opcoes[id].porSemana} semCentavos />. Guarda <Valor centavos={e.opcoes[id].guardar} semCentavos /> no mês.</span>
+        </button>
+      ))}
+      <p className="rotulo" style={{ margin: 0 }}>{e.resposta ? 'Você pode trocar até a próxima Fatura fechar.' : 'Enquanto você não escolhe, tiro das próximas semanas.'}</p>
+      {erro && <p role="alert" className="rotulo">Não consegui salvar. Tente de novo.</p>}
     </section>
   );
 }

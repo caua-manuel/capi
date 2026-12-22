@@ -18,7 +18,7 @@ import { cicloDaFatura, preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeF
 import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
 import { totalDaFatura, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
-import type { AjusteDaFatura, LimiteDaFatura } from '../dominio/limiteDaFatura';
+import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 
 import { evolucaoDaFatura, type EvolucaoDaFatura } from './evolucao';
 import { sugerirInvestimento, type SugestaoDeInvestimento } from './investir';
@@ -48,6 +48,8 @@ export interface EntradaDoMotor {
   ajustesDoPlano?: AjustesDoPlano;
   /** Os Limites da Fatura que o Usuário confirmou. Sem nenhum, vale o sugerido. */
   limitesDaFatura?: readonly LimiteDaFatura[];
+  /** De onde sai o que cada Fatura fechada passou do Limite. */
+  respostasDoEstouro?: RespostasDoEstouro;
   /** Diferenças entre o banco e o Capi. */
   ajustesDaFatura?: readonly AjusteDaFatura[];
   /** Compra simulada pelo "Posso comprar?". */
@@ -86,9 +88,9 @@ export interface SaidaDoMotor {
   evolucao: EvolucaoDaFatura;
 }
 
-function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugerido'> {
+function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugerido' | 'disponivel'> {
   return {
-    hoje: e.hoje, limites: e.limitesDaFatura ?? [], diaDoSalario: e.onboarding.diaDoSalario, cartoes: e.cartoes,
+    hoje: e.hoje, limites: e.limitesDaFatura ?? [], respostasDoEstouro: e.respostasDoEstouro ?? {}, diaDoSalario: e.onboarding.diaDoSalario, cartoes: e.cartoes,
     lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos, ajustes: e.ajustesDaFatura ?? [],
     iofInternacional: e.parametros.iofInternacional,
   };
@@ -96,7 +98,7 @@ function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugeri
 
 /** O total da Fatura aberta de um cartão no Capi, para comparar com o que o banco mostra. */
 export function faturaNoCapi(e: EntradaDoMotor, cartaoId: string): Centavos {
-  return totalDaFatura({ ...entradaDaSemana(e), limiteSugerido: 0 }, cartaoId);
+  return totalDaFatura({ ...entradaDaSemana(e), limiteSugerido: 0, disponivel: 0 }, cartaoId);
 }
 
 /** A função de entrada do Motor: puro, sem tela e sem ler nem gravar dados. */
@@ -118,8 +120,8 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
   });
   const metas = metasCom(0);
   const foraDoCartao = doMes.filter((f) => f.forma === 'fora').reduce((s, f) => s + f.valor, 0);
-  const limiteSugerido = Math.max(0, diagnostico.renda - foraDoCartao - diagnostico.parcelas - diagnostico.anuaisPorMes - planoBase.guardarPorMes);
-  const semana = valorDaSemana({ ...entradaDaSemana(e), limiteSugerido });
+  const disponivel = diagnostico.renda - foraDoCartao - diagnostico.parcelas - diagnostico.anuaisPorMes;
+  const semana = valorDaSemana({ ...entradaDaSemana(e), disponivel, limiteSugerido: Math.max(0, disponivel - planoBase.guardarPorMes) });
   const dividas = analisarDividas(e.onboarding.dividas, diagnostico.sobra, diagnostico.renda, e.onboarding.pagaAlemDasParcelas);
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);
   const previsoes = e.cartoes ? preverFaturasPorCartao({
