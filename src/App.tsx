@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { acompanharAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
+import { acompanharAtualizacao, mostraAvisoDeNovaVersao, procurarAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
 import { criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
 import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategoriasProprias, salvarCategoriaPropria } from './repositorio/categorias';
 import { Categorias } from './telas/Categorias';
@@ -17,6 +17,7 @@ import type { PendenteDoAtalho } from './dominio/pendente';
 import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
 import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
+import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, type EntradaDoMotor } from './motor';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
@@ -110,6 +111,7 @@ export function App() {
     };
   }, []);
   const [atualizacao, setAtualizacao] = useState<AtualizacaoDoCapi | null>(null);
+  const [avisoDeVersaoDispensado, setAvisoDeVersaoDispensado] = useState(false);
   const podeRecarregar = useRef(false);
   useEffect(() => acompanharAtualizacao(setAtualizacao, () => podeRecarregar.current), []);
   const [rota, setRota] = useState<Rota>(() => (rotaAtual() === 'lancar' ? 'inicio' : rotaAtual()));
@@ -538,7 +540,7 @@ export function App() {
   return (
     <ProvedorDiscreto ligado={discreto !== false}>
       {rota === 'ajustes' && (
-        <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} quantidadeDeFixos={fixos.length}
+        <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} atualizacao={atualizacao} onProcurarAtualizacao={procurarAtualizacao} quantidadeDeFixos={fixos.length}
           salvarConhecidas={salvarConhecidas} onMudarSalvarConhecidas={(ligado) => {
             setSalvarConhecidas(ligado);
             void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).catch(() => {
@@ -667,7 +669,6 @@ export function App() {
       )}
       {(rota === 'inicio' || rota === 'lancar') && (
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
-          atualizacao={folhaAberta ? null : atualizacao}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
           gastoHoje={saida?.gastoHoje ?? null} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
@@ -681,6 +682,9 @@ export function App() {
           : `${salvamentos.itens.length} lançamentos salvos`}
         onDesfazer={() => void desfazerSalvamentos()} onExpirar={expirarSalvamentos} />}
       {apagados && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
+      {atualizacao && mostraAvisoDeNovaVersao({ atualizacao, folhaAberta: Boolean(folhaAberta), outroAvisoNaTela: Boolean(salvamentos || apagados), dispensado: avisoDeVersaoDispensado }) && (
+        <AvisoDeNovaVersao atualizacao={atualizacao} onDispensar={() => setAvisoDeVersaoDispensado(true)} />
+      )}
       {folhaAberta && (
         <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}

@@ -1,6 +1,7 @@
 // Ícones de traço do DESIGN.md: 1,6 a 2 px, cantos arredondados, sem preenchimento.
 const caminhos = {
   mais: <path d="M12 5v14M5 12h14" />,
+  fechar: <path d="M6 6l12 12M18 6 6 18" />,
   seta: <path d="M5 12h14M13 6l6 6-6 6" />,
   check: <path d="M5 12l5 5 9-10" />,
   raio: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
