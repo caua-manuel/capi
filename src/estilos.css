@@ -523,3 +523,14 @@ a { color: var(--bl); text-decoration: none; }
 .aviso-com-acoes .aviso-texto { display: block; }
 .acoes-do-aviso { display: flex; justify-content: flex-end; gap: 20px; }
 .acoes-do-aviso .link { width: auto; min-height: 44px; font-weight: 600; }
+
+/* Lojas frequentes e a folha com teclado próprio */
+.lojas-frequentes { margin: 12px 16px 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.lojas-frequentes button { min-height: 52px; padding: 0 10px; border: none; border-radius: 22px; background: var(--sf); color: var(--tx); box-shadow: var(--sh); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folha-da-loja { outline: none; }
+.resta-depois { margin: 0; padding: 14px 18px; border-radius: 22px; background: var(--sf2); display: flex; justify-content: space-between; gap: 12px; }
+.resta-depois .num { font-weight: 600; }
+.teclado { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.teclado button { height: 58px; border: none; border-radius: 18px; background: var(--sf2); color: var(--tx); font-size: 24px; font-weight: 500; display: grid; place-items: center; touch-action: manipulation; }
+/* Salvar sempre à vista, mesmo com as Categorias rolando por baixo */
+.folha > .salvar-a-vista { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 10px var(--sf), 0 24px 0 10px var(--sf); }
