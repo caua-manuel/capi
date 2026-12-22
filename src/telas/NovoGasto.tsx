@@ -5,7 +5,7 @@ import { normalizar } from '../leitor/normalizar';
 import { lojaPreenchida, type Lancamento, type OrigemDoLancamento } from '../dominio/lancamento';
 import { categoriaAprendida, categoriaDeLojaParecida, lerLancamento, sugerirCategoria, type LeituraDeLancamento, type RegrasDeEstabelecimento } from '../leitor/leitor';
 import { valorEmCentavos } from '../leitor/url';
-import type { PendenteDoAtalho } from '../dominio/pendente';
+import { dataDoPagamento, type PendenteDoAtalho } from '../dominio/pendente';
 import { Icone } from '../componentes/Icone';
 import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, mesDe, nomeDaLoja, rotuloDaData } from './formato';
@@ -56,7 +56,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
   );
   const [lojaEditada, setLojaEditada] = useState(() => editando ? lojaPreenchida(editando.loja) : '');
   const [categoriaEscolhida, setCategoriaEscolhida] = useState<string | null>(editando && !editando.semCategoria ? editando.categoriaId : null);
-  const [data, setData] = useState(editando?.data ?? hoje());
+  const [data, setData] = useState(editando?.data ?? (preenchimento?.pendente && dataDoPagamento(preenchimento.pendente)) ?? hoje());
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const campo = useRef<HTMLInputElement>(null);

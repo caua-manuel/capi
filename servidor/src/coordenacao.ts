@@ -15,9 +15,13 @@ interface Referencia {
   chave: string;
   id: string;
   expira: number;
+  /** Já foi lido pelo Capi: se expirar sem confirmação, não conta como perdido. */
+  entregue?: true;
 }
 
 interface Estado {
+  /** Quantos pagamentos expiraram sem chegar ao Capi. Só a contagem, sem valor nem Loja. */
+  expirados?: number;
   fila: Referencia[];
   aExcluir: Referencia[];
   limite?: { janela: number; total: number };
@@ -30,7 +34,7 @@ export type Acao = { tipo: 'inscrever'; inscricao: Inscricao } | { tipo: 'pagame
   | { tipo: 'agendar-avisos'; avisos: AvisoAgendado[] }
   | { tipo: 'teste' | 'desligar' };
 
-type Resultado = { status: 200; pendentes: Pendente[] }
+type Resultado = { status: 200; pendentes: Pendente[]; expirados: number }
   | { status: 202; id: string; inscricao: Inscricao }
   | { status: 204; inscricao?: Inscricao }
   | { status: 400 | 401 | 404 | 409 | 503 }
@@ -76,9 +80,14 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
         case 'pagamento':
           return this.guardar(hash, acao.pagamento, inscricao, estado, agora);
         case 'pendentes':
-          const pendentes = await this.lerPendentes(estado);
+          const pendentes = await this.lerPendentes(estado, !acao.apagarNaLeitura);
           if (acao.apagarNaLeitura) await this.confirmarEntrega(estado, pendentes.map(({ id }) => id), agora);
-          return { status: 200, pendentes };
+          else if (pendentes.length) {
+            const lidos = new Set(pendentes.map(({ id }) => id));
+            for (const referencia of estado.fila) if (lidos.has(referencia.id)) referencia.entregue = true;
+            await this.gravar(estado, agora);
+          }
+          return { status: 200, pendentes, expirados: estado.expirados ?? 0 };
         case 'confirmar':
           await this.confirmarEntrega(estado, acao.ids, agora);
           return { status: 204 };
@@ -100,6 +109,8 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
     const salvo = await this.ctx.storage.get<Estado | true>('estado');
     if (salvo === true) return { fila: [], aExcluir: [], revogacao: true };
     const estado = salvo ?? { fila: [], aExcluir: [] };
+    const perdidos = estado.fila.filter(({ expira, entregue }) => expira <= agora && !entregue).length;
+    if (perdidos) estado.expirados = (estado.expirados ?? 0) + perdidos;
     estado.fila = estado.fila.filter(({ expira }) => expira > agora);
     estado.aExcluir = estado.aExcluir.filter(({ expira }) => expira > agora);
     if (estado.limite?.janela !== Math.floor(agora / UMA_HORA)) delete estado.limite;
@@ -122,6 +133,7 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
       if (prazos.length === 0) {
         // Depois da limpeza, só este bit fica associado ao identificador derivado do hash.
         if (estado.revogacao === true) await transacao.put('estado', true);
+        else if (estado.expirados) await transacao.put('estado', { fila: [], aExcluir: [], expirados: estado.expirados });
         else await transacao.delete('estado');
         await transacao.deleteAlarm();
       } else {
@@ -175,7 +187,7 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
     return { status: 202, id, inscricao };
   }
 
-  private async lerPendentes(estado: Estado): Promise<Pendente[]> {
+  private async lerPendentes(estado: Estado, comMomento: boolean): Promise<Pendente[]> {
     const pendentes: Pendente[] = [];
     for (let i = 0; i < estado.fila.length; i += 100) {
       const grupo = estado.fila.slice(i, i + 100);
@@ -187,6 +199,8 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
         pendentes.push({
           id: referencia.id, valor: centavosParaTexto(pagamento.valor), loja: pagamento.loja,
           ...(pagamento.cartao ? { cartao: pagamento.cartao } : {}),
+          // O momento sai do prazo da referência: o KV continua só com o valor, a Loja e o cartão.
+          ...(comMomento ? { em: referencia.expira - TTL_EM_SEGUNDOS * 1000 } : {}),
         });
       }
     }
@@ -209,7 +223,7 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
   private async desligar(hash: string, estado: Estado, agora: number): Promise<Resultado> {
     if (estado.revogacao === true && estado.aExcluir.length === 0) return { status: 204 };
     if (!estado.revogacao) {
-      if (!estado.limite && !estado.agenda && estado.fila.length === 0 && estado.aExcluir.length === 0 && !await this.env.INSCRICOES.get(hash)) {
+      if (!estado.limite && !estado.agenda && !estado.expirados && estado.fila.length === 0 && estado.aExcluir.length === 0 && !await this.env.INSCRICOES.get(hash)) {
         return { status: 204 };
       }
       estado.revogacao = { hash };
@@ -217,6 +231,7 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
       estado.fila = [];
       delete estado.agenda;
       delete estado.limite;
+      delete estado.expirados;
       await this.gravar(estado, agora);
     }
     await this.excluirDoKv(estado);

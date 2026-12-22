@@ -64,3 +64,10 @@ it('o gasto salvo sozinho entra no cartão que o Capi casou com o nome mandado p
   await salvarPendentesSozinho(data, (p) => (p.cartao?.startsWith('Nubank') ? 'nubank' : 'principal'));
   expect(await listarLancamentosDoMes('2026-11')).toEqual([expect.objectContaining({ valor: 3200, cartaoId: 'nubank' })]);
 });
+
+it('o gasto fica com a data do pagamento, não a do dia em que o Capi abriu', async () => {
+  const em = new Date(2026, 10, 29, 23, 30).getTime();
+  await gravarPendentesDoAtalho([{ ...padaria, em }]);
+  const [salvo] = await salvarPendentesSozinho('2026-11-30');
+  expect(salvo!.lancamento.data).toBe('2026-11-29');
+});

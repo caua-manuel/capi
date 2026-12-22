@@ -6,4 +6,13 @@ export interface PendenteDoAtalho {
   revisar?: boolean;
   /** Nome do cartão que o Atalho mandou ("Cartão ou Tíquete"), quando mandou. */
   cartao?: string;
+  /** Quando o pagamento chegou à ponte, em milissegundos. A ponte antiga não manda. */
+  em?: number;
+}
+
+/** A data da compra no fuso do aparelho, AAAA-MM-DD. */
+export function dataDoPagamento({ em }: PendenteDoAtalho): string | undefined {
+  if (em === undefined) return undefined;
+  const d = new Date(em);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
