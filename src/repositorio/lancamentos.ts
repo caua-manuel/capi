@@ -1,4 +1,5 @@
 import type { Lancamento } from '../dominio/lancamento';
+import type { PendenteDoAtalho } from '../dominio/pendente';
 import { chaveDaLoja } from '../leitor/normalizar';
 import { abrirBanco } from './banco';
 
@@ -62,4 +63,41 @@ export async function apagarComSeguintes(id: string): Promise<Lancamento[]> {
 export async function restaurarLancamentos(lista: readonly Lancamento[]): Promise<void> {
   const db = await abrirBanco();
   for (const l of lista) await db.put('lancamentos', l);
+}
+
+/** O que o Desfazer do "Gasto salvo" precisa para voltar atrás. */
+export interface GastoSalvo {
+  /** O Lançamento e as Parcelas seguintes, como foram gravados. */
+  lancamentos: readonly Lancamento[];
+  /** A Categoria que a Loja tinha antes de salvar; sem Regra antes, undefined. */
+  regraAnterior: string | undefined;
+  /** Se veio do Atalho do Apple Pay, o Pendente volta para revisão. */
+  pendente?: PendenteDoAtalho;
+}
+
+/** Desfaz um "Gasto salvo": apaga o que foi gravado, se ninguém mexeu depois, e devolve Regra e Pendente. */
+export async function desfazerGastoSalvo({ lancamentos, regraAnterior, pendente }: GastoSalvo): Promise<void> {
+  const primeiro = lancamentos[0];
+  if (!primeiro) return;
+  const db = await abrirBanco();
+  const tx = db.transaction(['lancamentos', 'regras', 'pendentes'], 'readwrite');
+  await Promise.all([tx.done, (async () => {
+    const guardados = tx.objectStore('lancamentos');
+    for (const l of lancamentos) {
+      const gravado = await guardados.get(l.id);
+      if (gravado && JSON.stringify(gravado) === JSON.stringify(l)) await guardados.delete(l.id);
+    }
+    const loja = chaveDaLoja(primeiro.loja);
+    const regras = tx.objectStore('regras');
+    if (loja && await regras.get(loja) === primeiro.categoriaId) {
+      await (regraAnterior === undefined ? regras.delete(loja) : regras.put(regraAnterior, loja));
+    }
+    if (pendente) {
+      const fila = tx.objectStore('pendentes');
+      if (await fila.getKey(pendente.id) === undefined) {
+        const primeiroDaFila = await fila.index('por-ordem').openKeyCursor();
+        await fila.put({ ...pendente, revisar: true, ordem: (primeiroDaFila?.key ?? 1) - 1 });
+      }
+    }
+  })()]);
 }
