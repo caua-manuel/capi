@@ -2,7 +2,6 @@ import { createContext, useContext, type ReactNode } from 'react';
 import type { Centavos } from '../motor/dinheiro';
 import { formatarReais, formatarReaisInteiros } from './formato';
 
-export const CHAVE_MODO_DISCRETO = 'modo-discreto';
 export const VALOR_ESCONDIDO = 'R$ ••••';
 
 const ContextoDiscreto = createContext(false);

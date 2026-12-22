@@ -3,8 +3,8 @@ import { acompanharAtualizacao, mostraAvisoDeNovaVersao, procurarAtualizacao, ty
 import { CATEGORIAS_PADRAO, criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
 import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategoriasProprias, salvarCategoriaPropria } from './repositorio/categorias';
 import { Categorias } from './telas/Categorias';
-import { CHAVE_MODO_DISCRETO, ProvedorDiscreto } from './telas/discreto';
-import { gravarAjuste, lerAjuste } from './repositorio/ajustes';
+import { ProvedorDiscreto } from './telas/discreto';
+import { CHAVE_MODO_DISCRETO, gravarAjuste, lerAjuste } from './repositorio/ajustes';
 import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
 import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import type { Lancamento } from './dominio/lancamento';
