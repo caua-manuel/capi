@@ -199,6 +199,7 @@ Folga            = o que sobra além do ritmo do ciclo
 - O ciclo é o da Fatura do Cartão padrão. O dia 1º do mês não muda nada.
 - Recorrente ou Fixo no cartão já cobrado continua como compromisso e não desce da semana.
 - O valor que o banco mostra na Fatura aberta corrige o que já foi gasto antes desta semana.
+- Fatura fechada acima do Limite: o excesso sai do Limite do ciclo seguinte ou do que ia guardar, conforme a escolha. Limite de R$ 2.720 e gasto de R$ 3.500 deixam R$ 1.940 no ciclo seguinte.
 - Exemplo: Limite de R$ 2.720 em um ciclo de 30 dias dá R$ 634 por semana de 7 dias.
 
 ## Hábitos, avisos e retenção

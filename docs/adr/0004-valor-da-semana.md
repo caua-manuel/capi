@@ -20,3 +20,7 @@ A conta anterior usava a renda inteira, descontava só os gastos do mês do cale
 - O Usuário pode informar quanto a Fatura aberta mostra no banco. O Capi guarda só a diferença, no aparelho.
 - O Check-in, os Avisos, a Capi do dia e o "Posso comprar?" usam o mesmo número.
 - Os Tetos por Categoria continuam no Plano, mas não definem o Valor da semana.
+
+## Fatura fechada acima do Limite
+
+O excesso não some quando a Fatura fecha. O Capi mostra o efeito de duas opções e pergunta de onde ele sai: das próximas semanas ou do que ia guardar. Sem resposta, sai das próximas semanas. Se o excesso for maior que o valor a guardar, o restante também sai das semanas. A escolha vale para um fechamento e pode ser trocada até o próximo.

@@ -5,7 +5,8 @@ import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
 import type { Plano } from '../motor/plano';
 import type { ValorDaSemana } from '../motor/semana';
-import { AcertarSemana, CartaoDaSemana } from './CartaoDaSemana';
+import type { RespostaDoEstouro } from '../dominio/limiteDaFatura';
+import { AcertarSemana, CartaoDaSemana, PerguntaDoEstouro } from './CartaoDaSemana';
 import type { PrevisaoDeFatura } from '../motor/previsao';
 import type { Aviso } from '../motor/avisos';
 import type { CompraEmEspera } from '../motor/compra';
@@ -32,6 +33,7 @@ interface Props {
   nomeDoCartao?: string;
   /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
   onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
+  onEscolherEstouro: (fechamento: string, resposta: RespostaDoEstouro) => Promise<void>;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
   onMetas: () => void;
@@ -102,9 +104,10 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const [acertando, setAcertando] = useState(false);
+  const [revendoEstouro, setRevendoEstouro] = useState(false);
   const total = lancamentos.reduce((soma, l) => soma + l.valor, 0);
   const nomeDaCategoria = (id: string) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
   const base = import.meta.env.BASE_URL;
@@ -152,7 +155,10 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
 
       {semana ? (
         <>
-          <CartaoDaSemana semana={semana} onAcertar={() => setAcertando(true)} />
+          <CartaoDaSemana semana={semana} onAcertar={() => setAcertando(true)} onReverEstouro={() => setRevendoEstouro(true)} />
+          {semana.estouro && (revendoEstouro || !semana.estouro.resposta) && (
+            <PerguntaDoEstouro estouro={semana.estouro} onEscolher={async (r) => { await onEscolherEstouro(semana.estouro!.fechamento, r); setRevendoEstouro(false); }} />
+          )}
           {(acertando || !semana.limiteConfirmado) && (
             <AcertarSemana semana={semana} nomeDoCartao={nomeDoCartao} onFechar={acertando ? () => setAcertando(false) : undefined}
               onSalvar={async (limite, valorNoBanco) => { await onAcertarSemana(limite, valorNoBanco); setAcertando(false); }} />

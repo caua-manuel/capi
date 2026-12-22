@@ -19,3 +19,9 @@ export interface LimiteDaFatura {
   aPartirDe: string;
   valor: Centavos;
 }
+
+/** De onde sai o que passou do Limite: das próximas semanas ou do que ia guardar. */
+export type RespostaDoEstouro = 'semanas' | 'guardar';
+
+/** Uma resposta por Fatura fechada; a chave é a data do fechamento. */
+export type RespostasDoEstouro = Readonly<Record<string, RespostaDoEstouro>>;
