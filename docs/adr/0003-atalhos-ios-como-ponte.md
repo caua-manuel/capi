@@ -19,3 +19,11 @@ A ponte entrega, junto de cada Pendente, o momento em que recebeu o pagamento (`
 O total de Pendentes que expiraram vai no cabeçalho `X-Capi-Expirados` de `GET /pendentes/entrega`. O Capi mostra a perda uma vez e sugere a Conferência com o banco. Pendentes já lidos não contam como perdidos. A notificação do pagamento vale 48 horas, o mesmo prazo do Pendente.
 
 Atalhos já configurados e versões antigas do app continuam funcionando: o corpo da resposta é o mesmo, com um campo a mais.
+
+## Compra online pelo aviso do banco (#143, em teste)
+
+A automação Notificação do Atalhos lê o aviso de compra do banco, separa valor e Loja no iPhone e chama o mesmo `POST /pagamento`. O texto do aviso não sai do aparelho. O corpo aceita um campo opcional, `fonte`, que só pode ter a palavra "aviso". `valor`, `loja` e `origem` não mudam.
+
+Uma aproximação pode chegar pelas duas automações. Mesmo valor, até 10 minutos de distância e fontes diferentes são a mesma compra. Duas compras iguais pela mesma automação continuam duas.
+
+A prova no iPhone é a #142. Se ela falhar, a compra online continua pelas Lojas frequentes.

@@ -1,5 +1,6 @@
 import { cartaoDe, type CartoesDoUsuario } from '../dominio/cartao';
 import { CATEGORIAS_PADRAO } from '../dominio/categorias';
+import type { Lancamento } from '../dominio/lancamento';
 import type { PendenteDoAtalho } from '../dominio/pendente';
 import { lerCartoes } from '../repositorio/cartoes';
 import { salvarPendentesSozinho, type SalvamentoAutomatico } from '../repositorio/pendentes';
@@ -12,7 +13,7 @@ export function cartaoDoPendente(p: PendenteDoAtalho, c: CartoesDoUsuario): stri
 }
 
 /** Salva os Pendentes que já estão no aparelho. Usado pelo app aberto e pelo service worker. */
-export async function salvarPagamentosQueChegaram(hoje: string): Promise<SalvamentoAutomatico[]> {
+export async function salvarPagamentosQueChegaram(hoje: string, aoRepetir?: (jaGravado: Lancamento) => void): Promise<SalvamentoAutomatico[]> {
   const cartoes = await lerCartoes();
-  return salvarPendentesSozinho(hoje, (p) => cartaoDoPendente(p, cartoes), (loja) => sugerirCategoria(loja, CATEGORIAS_PADRAO, {}));
+  return salvarPendentesSozinho(hoje, (p) => cartaoDoPendente(p, cartoes), (loja) => sugerirCategoria(loja, CATEGORIAS_PADRAO, {}), aoRepetir);
 }

@@ -1,6 +1,6 @@
 // Rotas simples pelo caminho do endereço, relativas à base do app (/capi/ no GitHub Pages).
 
-const ROTAS = ['lancar', 'ajustes', 'atalho', 'categorias', 'lojas-aprendidas', 'onboarding', 'diagnostico', 'tetos', 'fixos', 'cartoes', 'metas', 'dividas', 'assinaturas', 'fatura', 'importar-fatura', 'lancamentos-da-fatura', 'conferir', 'gastos', 'posso-comprar', 'parametros', 'checkin', 'backup', 'instalar', 'meu-uso'] as const;
+const ROTAS = ['lancar', 'ajustes', 'atalho', 'categorias', 'lojas-aprendidas', 'onboarding', 'diagnostico', 'tetos', 'fixos', 'cartoes', 'metas', 'dividas', 'assinaturas', 'fatura', 'importar-fatura', 'lancamentos-da-fatura', 'conferir', 'gastos', 'posso-comprar', 'parametros', 'checkin', 'backup', 'instalar', 'compra-online', 'meu-uso'] as const;
 
 /** Telas que saíram do app. O endereço antigo, guardado em algum Atalho, abre o Início. */
 const RETIRADAS: readonly string[] = ['lembretes', 'dia-do-pagamento', 'fechamento', 'ese', 'analise', 'calendario'];

@@ -27,6 +27,8 @@ export interface Lancamento {
   compraId?: string;
   /** Cartão em que foi pago. Ausente: o cartão padrão. */
   cartaoId?: string;
+  /** Quando o pagamento chegou à ponte e por quais automações, para a mesma compra não entrar duas vezes. */
+  pago?: { em: number; fontes: ('transacao' | 'aviso')[] };
 }
 
 /** O Lançamento com a Categoria escolhida: deixa de esperar. */

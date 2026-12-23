@@ -8,6 +8,8 @@ export interface Pagamento {
   loja: string;
   /** Nome do cartão ("Cartão ou Tíquete" no Atalho). Opcional. */
   cartao?: string;
+  /** Qual automação mandou: "aviso" é a do aviso do banco. Ausente: a de Transação. */
+  fonte?: 'aviso';
 }
 
 export interface Pendente {
@@ -17,6 +19,7 @@ export interface Pendente {
   cartao?: string;
   /** Quando a ponte recebeu o pagamento, em milissegundos. */
   em?: number;
+  fonte?: 'aviso';
 }
 
 export const ORIGEM_DO_APP = 'https://caua-manuel.github.io';
@@ -91,7 +94,7 @@ export function lerPagamento(dado: unknown): Pagamento | null {
   if (valor === null || !loja) return null;
   // O cartão é opcional: se vier estranho, o pagamento entra sem ele (e vai para o cartão padrão).
   const cartao = typeof dado.cartao === 'string' && dado.cartao.length <= 60 ? limparTexto(dado.cartao) : '';
-  return cartao ? { valor, loja, cartao } : { valor, loja };
+  return { valor, loja, ...(cartao ? { cartao } : {}), ...(dado.fonte === 'aviso' ? { fonte: 'aviso' as const } : {}) };
 }
 
 function limparTexto(texto: string): string {

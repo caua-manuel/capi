@@ -104,10 +104,10 @@ export default {
         return Response.json(resultado.pendentes, { headers });
       }
       if (resultado.status === 202 && acao.tipo === 'pagamento') {
-        const { valor, loja, cartao } = acao.pagamento;
+        const { valor, loja, cartao, fonte } = acao.pagamento;
         // O texto pronto só aparece se o aparelho não conseguir calcular o recibo (ADR 0005).
         const texto = `${loja}, R$ ${centavosParaTexto(valor, true)}. Toque para ver sua semana.`;
-        const pagamento = { valor: centavosParaTexto(valor), loja, ...(cartao ? { cartao } : {}), em: Date.now() };
+        const pagamento = { valor: centavosParaTexto(valor), loja, ...(cartao ? { cartao } : {}), ...(fonte ? { fonte } : {}), em: Date.now() };
         ctx.waitUntil(enviarPush(env, resultado.inscricao, { id: resultado.id, texto, pagamento }, VALIDADE_DO_PAGAMENTO).catch(() => {}));
         return responder(202, 'Enviado ao Capi');
       }

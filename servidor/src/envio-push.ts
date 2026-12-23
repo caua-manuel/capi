@@ -2,7 +2,7 @@ import { buildPushPayload, type VapidKeys } from '@block65/webcrypto-web-push';
 import type { Ambiente } from './coordenacao';
 import { ORIGEM_DO_APP, type Inscricao } from './entrada';
 
-export async function enviarPush(env: Ambiente, inscricao: Inscricao, data: string | { id: string; texto: string; pagamento?: { valor: string; loja: string; cartao?: string; em: number } }, ttl = 300): Promise<number> {
+export async function enviarPush(env: Ambiente, inscricao: Inscricao, data: string | { id: string; texto: string; pagamento?: { valor: string; loja: string; cartao?: string; fonte?: string; em: number } }, ttl = 300): Promise<number> {
   const { publicKey, privateKey } = JSON.parse(env.VAPID) as VapidKeys;
   const envio = await buildPushPayload(
     { data, options: { ttl } }, { ...inscricao, expirationTime: null },
