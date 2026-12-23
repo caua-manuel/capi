@@ -6,6 +6,7 @@ import type { Fixo } from '../dominio/fixo';
 import type { Lancamento } from '../dominio/lancamento';
 import { dataNoMes, diferencaEmDias, mesDaData, somarDias, somarMeses } from './datas';
 import type { Centavos } from './dinheiro';
+import { fixosDoMes } from './fixos';
 import { cicloDaFatura, noCartao, preverFatura } from './previsao';
 import { detectarRecorrentes } from './recorrentes';
 import { dataDoSalario } from './salario';
@@ -126,6 +127,16 @@ function separarCompromissos(e: EntradaDaSemana, ciclo: { de: string; ate: strin
   const compromissos: Compromisso[] = noCiclo.filter(ehParcelaSeguinte)
     .map((l) => ({ valor: l.valor, data: l.data, cartaoId: cartaoDoGasto(l), origem: 'parcela' }));
   let livres = noCiclo.filter((l) => !ehParcelaSeguinte(l));
+  const tirarDosLivres = (casa: (l: Lancamento) => boolean) => {
+    const achado = livres.find(casa);
+    if (achado) livres = livres.filter((l) => l !== achado);
+    return achado;
+  };
+  // O Fixo fora do cartão já saiu do Limite: o pagamento dele, lançado como gasto, não desce de novo.
+  const meses = [...new Set([mesDaData(ciclo.de), mesDaData(ciclo.ate)])];
+  for (const f of meses.flatMap((m) => fixosDoMes(e.fixos, m)).filter((x) => x.forma === 'fora')) {
+    tirarDosLivres((l) => l.valor === f.valor && Math.abs(diferencaEmDias(l.data, f.data)) <= TOLERANCIA_DE_DIAS && nomesParecidos(l.loja, f.nome));
+  }
   const padrao = e.cartoes?.cartoes.find((c) => c.id === e.cartoes?.padrao);
   if (!e.cartoes || !padrao) return { compromissos, livres };
 
@@ -146,11 +157,7 @@ function separarCompromissos(e: EntradaDaSemana, ciclo: { de: string; ate: strin
       compromissos.push({ origem, valor, data, cartaoId: cartao.id });
     }
 
-    const tirar = (casa: (l: Lancamento) => boolean) => {
-      const achado = livres.find((l) => doCartao(l.cartaoId) && noCartao(l) && casa(l));
-      if (achado) livres = livres.filter((l) => l !== achado);
-      return achado;
-    };
+    const tirar = (casa: (l: Lancamento) => boolean) => tirarDosLivres((l) => doCartao(l.cartaoId) && noCartao(l) && casa(l));
     // O Fixo já está nos itens: o gasto igual a ele é a mesma cobrança.
     for (const f of itens.filter((i) => i.origem === 'fixo')) {
       tirar((l) => l.valor === f.valor && Math.abs(diferencaEmDias(l.data, f.data)) <= TOLERANCIA_DE_DIAS);
@@ -228,6 +235,10 @@ export function valorDaSemana(e: EntradaDaSemana): ValorDaSemana {
   };
 }
 
+/** Um Fixo cadastrado fora do cartão, mas pago nele, está na Fatura como qualquer gasto. */
+const soNoCartao = (fixos: readonly Fixo[]): Fixo[] =>
+  fixos.map((f) => ({ ...f, versoes: f.versoes.filter((v) => v.forma === 'cartao') }));
+
 /**
  * O total da Fatura aberta de um cartão segundo o Capi, para comparar com o do banco. As Parcelas do
  * ciclo já contam; Fixos e Recorrentes, só depois de cobrados. Pix e débito ficam de fora.
@@ -238,7 +249,7 @@ export function totalDaFatura(e: EntradaDaSemana, cartaoId: string): Centavos {
   const { de, ate } = cicloDaFatura(e.hoje, cartao);
   // Cada cartão é comparado no próprio ciclo; os Fixos no cartão são só do padrão.
   const { compromissos, livres } = separarCompromissos({
-    ...e, cartoes: { ...e.cartoes, padrao: cartaoId }, fixos: cartaoId === e.cartoes.padrao ? e.fixos : [],
+    ...e, cartoes: { ...e.cartoes, padrao: cartaoId }, fixos: cartaoId === e.cartoes.padrao ? soNoCartao(e.fixos) : [],
     lancamentos: e.lancamentos.map((l) => ({ ...l, cartaoId: cartaoDe(l.cartaoId, e.cartoes!) ?? undefined })),
     faturas: e.faturas.map((f) => ({ ...f, cartaoId: cartaoDe(f.cartaoId, e.cartoes!) ?? undefined })),
   }, { de, ate });

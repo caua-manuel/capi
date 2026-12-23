@@ -122,6 +122,19 @@ describe('Compromissos do ciclo', () => {
     expect(s.compromissos).toBe(120000);
   });
 
+  it('Fixo fora do cartão lançado à mão não desce da semana: já saiu do Limite', () => {
+    const fixos: Fixo[] = [{ id: 'a', versoes: [{ aPartirDe: '2026-01', nome: 'Aluguel', valor: 90000, dia: 10, categoriaId: 'casa-contas', forma: 'fora' }] }];
+    const pagar = (loja: string, data: string) => semanaEm('2026-12-11', [gasto(data, 90000, { loja, origem: 'manual' })], { fixos }).gasto;
+    expect(pagar('aluguel dezembro', '2026-12-09')).toBe(0);
+    expect(pagar('Loja de móveis', '2026-12-09')).toBe(90000);
+    expect(semanaEm('2026-12-11', [gasto('2026-12-09', 90000, { loja: 'aluguel' }), gasto('2026-12-10', 90000, { loja: 'aluguel' })], { fixos }).gasto).toBe(90000);
+  });
+
+  it('sem cartão, o Fixo lançado à mão também não conta duas vezes', () => {
+    const fixos: Fixo[] = [{ id: 'a', versoes: [{ aPartirDe: '2026-01', nome: 'Aluguel', valor: 90000, dia: 10, categoriaId: 'casa-contas', forma: 'fora' }] }];
+    expect(rodar(ana, { hoje: '2026-12-11', fixos, lancamentos: [gasto('2026-12-09', 90000, { loja: 'Aluguel' })] }).semana.gasto).toBe(0);
+  });
+
   it('Recorrente já cobrado continua como compromisso e não desce da semana', () => {
     const fatura = (fechamento: string, data: string): Fatura => ({
       id: `principal-${fechamento}`, cartaoId: 'principal', fechamento, vencimento: somarDias(fechamento, 7),
