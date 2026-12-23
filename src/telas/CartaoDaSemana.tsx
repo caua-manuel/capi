@@ -25,7 +25,6 @@ export function CartaoDaSemana({ semana: s, onAcertar, onReverEstouro }: { seman
           <span className="barra-da-semana" aria-hidden="true"><span className={passou ? 'passou' : undefined} style={{ width: `${uso}%` }} /></span>
           <span className="hero-chips">
             {!passou && s.resta > 0 && <span className="num">Cerca de <Valor centavos={s.porDia} semCentavos /> por dia</span>}
-            {passou && <span>A próxima semana já vem ajustada</span>}
             <span>Ver a conta</span>
           </span>
         </summary>

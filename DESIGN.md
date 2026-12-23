@@ -155,6 +155,8 @@ O tom é direto, com número e sem culpa: "Delivery em 80% do teto e faltam 12 d
 - Barra de baixo flutuante a 26 px da borda, com efeito de vidro (`backdrop-filter: blur(20px) saturate(180%)`). Embaixo dela, um degradê para o conteúdo sumir suavemente.
 - Áreas de toque de no mínimo 44 px.
 
+- **Início:** cabe em 390 × 844 sem rolar no dia a dia. De cima para baixo: a Capi e um fato, o Valor da semana, as Lojas frequentes, conferir ou Check-in, os dois últimos gastos e a Fatura.
+
 ## Elevação e profundidade
 
 - Sombra padrão dos cartões: `0 1px 2px rgba(13,23,48,.04), 0 10px 28px rgba(13,23,48,.07)`. No escuro: `0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35)`.
@@ -184,22 +186,21 @@ O tom é direto, com número e sem culpa: "Delivery em 80% do teto e faltam 12 d
 
 - **Uma Capi por tela, no máximo.** Ela aparece nos momentos de relação: boas-vindas, onboarding, diagnóstico, lançamento salvo, metas, check-in, fechamento, placar e ajustes de privacidade.
 - **Fica de fora das telas de número:** Fatura, Calendário, "Posso comprar?" e "E se…".
-- **Capi do dia:** na Início, ao lado da saudação, uma figurinha muda a cada dia com uma frase. No app real, o Motor escolhe a figurinha pela situação (delivery alto → hambúrguer, meta andou → festa). O sorteio só serve quando não há nada a dizer.
+- **Capi do dia:** no topo do Início, uma pose e uma frase contam um fato por vez, nesta ordem: Fatura fechando, salário, semana que passou, gasto novo, nada registrado. Não há sorteio, e ela nunca comemora um gasto.
 - **Poses e uso:**
 
 | Pose | Arquivo | Onde usar |
 | --- | --- | --- |
-| Acenando com moeda | `capi-acena.png` | Boas-vindas |
+| Acenando com moeda | `capi-acena.png` | Boas-vindas, dia do salário |
 | Caderno | `capi-caderno.png` | Onboarding, estado vazio |
-| Lupa | `capi-lupa.png` | Diagnóstico, Revisar no fechamento |
+| Lupa | `capi-lupa.png` | Diagnóstico, Fatura fechando |
 | Joinha | `capi-joinha.png` | Lançamento salvo |
-| Dormindo nas moedas | `capi-dorme.png` | Metas, reserva segura |
-| Chá | `capi-cha.png` | Check-in de domingo |
+| Dormindo nas moedas | `capi-dorme.png` | Metas, nada registrado hoje |
+| Chá | `capi-cha.png` | Check-in, gasto novo |
 | Festa | `capi-festa.png` | Placar, meta alcançada |
 | Apontando | `capi-aponta.png` | Avisos (quando não houver outra Capi na tela) |
 | Recomeço | `capi-recomeco.png` | Mês estourado, sem culpa |
 | Cofre | `capi-cofre.png` | Ajustes, backup |
-| Figurinhas do dia | `dia-*.png` | Capi do dia na Início |
 
 - **A Capi fala em primeira pessoa e com calma:** "Achei 3 linhas que não reconheci. Me ajuda?". Nunca dá bronca nem usa ponto de exclamação de alerta.
 - Imagens com fundo transparente, exibidas com `height` fixo e largura automática. Não aplicar filtros nem trocar as cores da Capi.

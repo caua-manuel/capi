@@ -1,55 +1,47 @@
 import { describe, expect, it } from 'vitest';
-import type { Aviso } from './avisos';
-import { capiDoDia } from './capiDoDia';
+import type { Lancamento } from '../dominio/lancamento';
+import { fatoDaCapi } from './capiDoDia';
+import { calcular } from './index';
+import { ana, comCartao, entrada } from './teste/pessoas';
 
-const hoje = '2026-11-24'; // terça-feira
-const aviso = (parcial: Partial<Aviso> & Pick<Aviso, 'tipo'>) => ({ prioridade: 1, chave: 'x', ...parcial }) as Aviso;
+let n = 0;
+const gasto = (data: string, valor: number, loja = 'Padaria'): Lancamento => ({
+  id: `k${n}`, valor, loja, categoriaId: 'comida-fora', data, origem: 'applepay', criadoEm: `${data}T12:00:${String(n++).padStart(2, '0')}Z`,
+});
+const fato = (hoje: string, lancamentos: Lancamento[] = [], cartao = true) => fatoDaCapi({
+  hoje, diaDoSalario: 5, lancamentos,
+  semana: calcular(entrada({ ...ana, diaDoSalario: 5 }, {
+    hoje, lancamentos, limitesDaFatura: [{ aPartirDe: '2026-09-01', valor: 272000 }],
+    ...(cartao ? { cartoes: comCartao({ diaDeFechamento: 28, diaDeVencimento: 5 }) } : {}),
+  })).semana,
+});
 
-describe('Capi do dia', () => {
-  it('Aviso de Teto de Delivery escolhe o hambúrguer e leva para a Fatura', () => {
-    const r = capiDoDia({ hoje, avisos: [aviso({ tipo: 'teto-80', categoriaId: 'delivery', gasto: 32000, teto: 40000, diasRestantes: 6 })] });
-    expect(r).toMatchObject({ figurinha: 'hamburguer', destino: 'fatura' });
+describe('A Capi mostra um fato por vez', () => {
+  it('Fatura fechando em até 3 dias vem antes de tudo', () => {
+    expect(fato('2026-12-25', [gasto('2026-12-25', 900000)])).toEqual({ tipo: 'fatura-fechando', dias: 3 });
+    expect(fato('2026-12-28')).toEqual({ tipo: 'fatura-fechando', dias: 0 });
+    expect(fato('2026-12-24').tipo).not.toBe('fatura-fechando');
   });
 
-  it('Meta perto escolhe a festa e leva para as Metas', () => {
-    const r = capiDoDia({ hoje, avisos: [aviso({ tipo: 'meta-perto', metaId: '1', nome: 'Viagem', marco: 75, falta: 100000 })] });
-    expect(r).toMatchObject({ figurinha: 'festa-chapeu', destino: 'metas' });
+  it('dia do salário', () => {
+    expect(fato('2027-01-05', [gasto('2027-01-05', 900000)])).toEqual({ tipo: 'salario' });
   });
 
-  it('Anual chegando escolhe o presente e leva para o Calendário', () => {
-    const r = capiDoDia({ hoje, avisos: [aviso({ tipo: 'anual-chegando', nome: 'IPVA', valor: 120000, data: '2026-12-20', caixinha: 60000 })] });
-    expect(r).toMatchObject({ figurinha: 'presente', destino: 'calendario' });
+  it('semana que passou, com quanto', () => {
+    const f = fato('2026-12-16', [gasto('2026-12-16', 100000)]);
+    expect(f).toEqual({ tipo: 'semana-passou', valor: 100000 - Math.floor((272000 * 7) / 30) });
   });
 
-  it('domingo é dia de Check-in', () => {
-    const r = capiDoDia({ hoje: '2026-11-22', avisos: [] });
-    expect(r).toMatchObject({ figurinha: 'cama', destino: 'checkin' });
+  it('o último gasto de hoje, e se a semana segue no ritmo', () => {
+    expect(fato('2026-12-16', [gasto('2026-12-16', 1200, 'Uber'), gasto('2026-12-16', 1200)])).toEqual({ tipo: 'gasto-novo', loja: 'Padaria', noRitmo: true });
+    expect(fato('2026-12-14', [gasto('2026-12-14', 40000)])).toEqual({ tipo: 'gasto-novo', loja: 'Padaria', noRitmo: false });
   });
 
-  it('semana acima do valor usa uma frase sem culpa', () => {
-    const r = capiDoDia({ hoje, avisos: [], restaNaSemana: -5000 });
-    expect(r.figurinha).toBe('bateria-fraca');
-    expect(r.frase).toMatch(/sem culpa/i);
+  it('sem registros hoje, diz só isso', () => {
+    expect(fato('2026-12-16', [gasto('2026-12-15', 1200), gasto('2026-12-20', 1200)])).toEqual({ tipo: 'nada-registrado' });
   });
 
-  it('a situação ganha do sorteio, e o Aviso de Delivery ganha da Meta', () => {
-    const r = capiDoDia({
-      hoje,
-      avisos: [aviso({ tipo: 'meta-perto', metaId: '1', nome: 'Viagem', marco: 50, falta: 1 }), aviso({ tipo: 'teto-estourado', categoriaId: 'delivery', excesso: 5000 })],
-    });
-    expect(r.figurinha).toBe('hamburguer');
-  });
-
-  it('sem nada a dizer, sorteia pelo dia: igual no mesmo dia, sem número na frase e com destino', () => {
-    const r = capiDoDia({ hoje, avisos: [] });
-    expect(capiDoDia({ hoje, avisos: [] })).toEqual(r);
-    expect(r.frase).not.toMatch(/\d/);
-    expect(r.destino).toBeTruthy();
-  });
-
-  it('o sorteio muda de um dia para o outro', () => {
-    const a = capiDoDia({ hoje: '2026-11-24', avisos: [] });
-    const b = capiDoDia({ hoje: '2026-11-25', avisos: [] });
-    expect(a.figurinha).not.toBe(b.figurinha);
+  it('sem cartão, o fim do ciclo não vira "Fatura fechando"', () => {
+    expect(fato('2027-01-04', [], false)).toEqual({ tipo: 'nada-registrado' });
   });
 });

@@ -9,7 +9,7 @@ O nome do app e da mascote, uma capivara que fala com o Usuário em primeira pes
 _Evitar_: mascote, bichinho, assistente (como nome)
 
 **Capi do dia**:
-A figurinha da Capi com uma frase na tela inicial, escolhida pela situação do Usuário naquele dia.
+A Capi com uma frase no topo do Início. Conta um fato por vez: Fatura fechando, salário, semana que passou, gasto novo ou nada registrado. Nunca é sorteio.
 _Evitar_: banner, sticker
 
 **Usuário**:
@@ -167,7 +167,7 @@ O ritual em que o Usuário importa a Fatura, revisa e recebe o Plano reajustado.
 _Evitar_: virada do mês
 
 **Check-in**:
-O ritual semanal de 1 minuto para ver quanto ainda pode gastar.
+O ritual de até 5 minutos entre sexta às 18h e domingo: conferir com o banco, escolher as Categorias que faltam e ver a próxima semana.
 _Evitar_: revisão semanal
 
 **Aviso**:

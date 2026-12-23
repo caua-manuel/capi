@@ -1,60 +1,30 @@
-import type { Aviso } from './avisos';
+import type { Lancamento } from '../dominio/lancamento';
+import { diferencaEmDias } from './datas';
 import type { Centavos } from './dinheiro';
+import { dataDoSalario } from './salario';
+import type { ValorDaSemana } from './semana';
 
-/** Para onde a figurinha leva quando a pessoa toca nela. `novo-gasto` abre o lançamento rápido. */
-export type DestinoDaCapi = 'fatura' | 'metas' | 'calendario' | 'assinaturas' | 'checkin' | 'fixos' | 'posso-comprar' | 'novo-gasto' | 'diagnostico' | 'dia-do-pagamento';
+/** O que a Capi conta no Início: um fato real por vez, nunca um sorteio. */
+export type FatoDaCapi =
+  | { tipo: 'fatura-fechando'; dias: number }
+  | { tipo: 'salario' }
+  | { tipo: 'semana-passou'; valor: Centavos }
+  | { tipo: 'gasto-novo'; loja: string; noRitmo: boolean }
+  | { tipo: 'nada-registrado' };
 
-export interface CapiDoDia {
-  /** Nome da figurinha; o arquivo é `public/capi/dia-<figurinha>.png`. */
-  figurinha: string;
-  frase: string;
-  destino: DestinoDaCapi;
-}
+const DIAS_ANTES_DE_FECHAR = 3;
 
-export interface EntradaDaCapiDoDia {
-  /** AAAA-MM-DD */
-  hoje: string;
-  avisos: readonly Aviso[];
-  /** O Resta da semana; negativo quando ela passou do valor. */
-  restaNaSemana?: Centavos;
-}
-
-/** Frases sem número: o valor real fica nos cartões, e o Modo discreto não vaza. */
-const SORTEIO: readonly CapiDoDia[] = [
-  { figurinha: 'dinossauro', frase: 'Capi acordou monstra hoje: bora olhar o delivery com calma?', destino: 'fatura' },
-  { figurinha: 'pijama-porquinho', frase: 'Dia de porquinho: cada real guardado conta.', destino: 'metas' },
-  { figurinha: 'boia', frase: 'Capi de boa: sua semana está caminhando no plano.', destino: 'checkin' },
-  { figurinha: 'praia', frase: 'Sonhando com a viagem: cada aporte aproxima o embarque.', destino: 'metas' },
-  { figurinha: 'terno', frase: 'Capi executiva: que tal revisar seus fixos?', destino: 'fixos' },
-  { figurinha: 'anjo', frase: 'Hoje é dia de passar longe da compra por impulso.', destino: 'posso-comprar' },
-  { figurinha: 'estrelas', frase: 'Mês dentro do plano até aqui. Bonito de ver.', destino: 'checkin' },
-  { figurinha: 'academia', frase: 'Treinando o hábito: lançar rápido todo dia.', destino: 'novo-gasto' },
-  { figurinha: 'coracao', frase: 'Cuidar do dinheiro também é cuidar de você.', destino: 'diagnostico' },
-  { figurinha: 'grafico', frase: 'No seu ritmo, as metas chegam. Olha a data de cada uma.', destino: 'metas' },
-  { figurinha: 'cofrinho', frase: 'Dinheiro salvo vira aporte com 1 toque.', destino: 'metas' },
-];
-
-const diaDaSemana = (data: string) => new Date(`${data}T12:00:00Z`).getUTCDay();
-
-function porSituacao(e: EntradaDaCapiDoDia): CapiDoDia | null {
-  const tem = (tipo: Aviso['tipo']) => e.avisos.some((a) => a.tipo === tipo);
-  const delivery = e.avisos.some((a) => (a.tipo === 'teto-80' || a.tipo === 'teto-estourado') && a.categoriaId === 'delivery');
-  if (delivery) return { figurinha: 'hamburguer', frase: 'Delivery chegando perto do teto: vale olhar a semana com calma.', destino: 'fatura' };
-  if (tem('meta-perto')) return { figurinha: 'festa-chapeu', frase: 'Meta pertinho. Toda meta batida merece festa.', destino: 'metas' };
-  if (tem('anual-chegando')) return { figurinha: 'presente', frase: 'Um gasto anual vem aí: a Caixinha está pronta?', destino: 'calendario' };
-  if (tem('assinatura-chegando')) return { figurinha: 'terno', frase: 'Assinatura chegando: ainda usa? Vale revisar.', destino: 'assinaturas' };
-  if (e.restaNaSemana !== undefined && e.restaNaSemana < 0) {
-    return { figurinha: 'bateria-fraca', frase: 'Semana apertada. Sem culpa: a próxima já vem ajustada.', destino: 'metas' };
+export function fatoDaCapi({ hoje, semana: s, diaDoSalario, lancamentos }: {
+  hoje: string; semana: ValorDaSemana; diaDoSalario?: number; lancamentos: readonly Lancamento[];
+}): FatoDaCapi {
+  const dias = diferencaEmDias(hoje, s.ciclo.ate);
+  if (s.ciclo.doCartao && dias <= DIAS_ANTES_DE_FECHAR) return { tipo: 'fatura-fechando', dias };
+  if (diaDoSalario && dataDoSalario(hoje, diaDoSalario).ehHoje) return { tipo: 'salario' };
+  if (s.resta < 0) return { tipo: 'semana-passou', valor: -s.resta };
+  const ultimo = lancamentos.filter((l) => l.data === hoje).reduce<Lancamento | null>((m, l) => (!m || l.criadoEm > m.criadoEm ? l : m), null);
+  if (ultimo) {
+    const diasPassados = diferencaEmDias(s.semana.de, hoje) + 1;
+    return { tipo: 'gasto-novo', loja: ultimo.loja, noRitmo: s.gasto <= (s.valor * diasPassados) / s.semana.dias };
   }
-  if (diaDaSemana(e.hoje) === 0) return { figurinha: 'cama', frase: 'Domingo é dia de check-in, sem pressa.', destino: 'checkin' };
-  return null;
-}
-
-/** A Capi do dia: a situação manda; o sorteio, pelo dia do ano, só entra quando não há nada a dizer. */
-export function capiDoDia(e: EntradaDaCapiDoDia): CapiDoDia {
-  const situacao = porSituacao(e);
-  if (situacao) return situacao;
-  const [a, m, d] = e.hoje.split('-').map(Number) as [number, number, number];
-  const diaDoAno = Math.floor((Date.UTC(a, m - 1, d) - Date.UTC(a, 0, 0)) / 86400000);
-  return SORTEIO[diaDoAno % SORTEIO.length] ?? SORTEIO[0]!;
+  return { tipo: 'nada-registrado' };
 }
