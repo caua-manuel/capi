@@ -6,6 +6,9 @@ import { abrirBanco } from './banco';
 
 export const CHAVE_SALVAR_SOZINHO = 'salvar-lojas-conhecidas';
 
+const MESMA_COMPRA = 10 * 60 * 1000;
+const diaDe = (em: number) => dataDoPagamento({ id: '', loja: '', valor: 0, em })!;
+
 export interface SalvamentoAutomatico {
   pendente: PendenteDoAtalho & { ordem: number };
   lancamento: Lancamento;
@@ -72,6 +75,8 @@ export async function salvarPendenteComoLancamento(id: string, lancamento: Lanca
  */
 export async function salvarPendentesSozinho(
   data: string, cartaoDoPendente: (p: PendenteDoAtalho) => string | null = () => null, sugerir: (loja: string) => string | null = () => null,
+  /** Chamado quando o pagamento já estava gravado pela outra automação. */
+  aoRepetir: (jaGravado: Lancamento) => void = () => {},
 ): Promise<SalvamentoAutomatico[]> {
   const db = await abrirBanco();
   const tx = db.transaction(['ajustes', 'categorias', 'regras', 'pendentes', 'pendentesResolvidos', 'lancamentos'], 'readwrite');
@@ -80,17 +85,33 @@ export async function salvarPendentesSozinho(
   const lancamentos = tx.objectStore('lancamentos');
   const regras = tx.objectStore('regras');
   const salvos: SalvamentoAutomatico[] = [];
+  /** Mesmo valor, até 10 minutos e só pela outra automação: é a mesma compra. */
+  const acharPelaOutraAutomacao = async (em: number, valor: number, fonte: 'transacao' | 'aviso') => {
+    const perto = await lancamentos.index('por-data').getAll(IDBKeyRange.bound(diaDe(em - MESMA_COMPRA), diaDe(em + MESMA_COMPRA)));
+    return perto.filter((l) => l.valor === valor && l.pago && !l.pago.fontes.includes(fonte) && Math.abs(l.pago.em - em) <= MESMA_COMPRA)
+      .sort((a, b) => Math.abs(a.pago!.em - em) - Math.abs(b.pago!.em - em))[0];
+  };
   await Promise.all([tx.done, (async () => {
     if (await tx.objectStore('ajustes').get(CHAVE_SALVAR_SOZINHO) === false) return;
     const categorias = new Set([...CATEGORIAS_PADRAO.map((c) => c.id), ...await tx.objectStore('categorias').getAllKeys()]);
     for (const pendente of await pendentes.index('por-ordem').getAll()) {
       const loja = chaveDaLoja(pendente.loja);
       if (pendente.revisar) continue;
+      const fonte = pendente.fonte ?? 'transacao';
+      const jaGravado = pendente.em === undefined ? undefined : await acharPelaOutraAutomacao(pendente.em, pendente.valor, fonte);
+      if (jaGravado?.pago) {
+        await lancamentos.put({ ...jaGravado, pago: { ...jaGravado.pago, fontes: [...jaGravado.pago.fontes, fonte] } });
+        await resolvidos.put(resolvido(pendente.id));
+        await pendentes.delete(pendente.id);
+        aoRepetir(jaGravado);
+        continue;
+      }
       const aprendida = loja ? await regras.get(loja) : undefined;
       const categoriaId = aprendida && categorias.has(aprendida) ? aprendida : sugerir(pendente.loja);
       const lancamento: Lancamento = {
         id: crypto.randomUUID(), valor: pendente.valor, loja: pendente.loja, categoriaId: categoriaId ?? ID_OUTROS, ...(categoriaId ? {} : { semCategoria: true }),
         data: dataDoPagamento(pendente) ?? data, origem: 'applepay', criadoEm: new Date().toISOString(),
+        ...(pendente.em === undefined ? {} : { pago: { em: pendente.em, fontes: [fonte] } }),
       };
       const cartaoId = cartaoDoPendente(pendente);
       if (cartaoId) lancamento.cartaoId = cartaoId;

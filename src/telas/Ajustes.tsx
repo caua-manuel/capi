@@ -122,6 +122,7 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
 
       <Grupo titulo="Apple Pay">
         <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="O gasto entra sozinho e a notificação mostra o que resta" fim={seta} onClick={() => navegar('atalho')} />
+        <Linha icone="sacola" titulo="Compra online (em teste)" descricao="Pelo aviso de compra do seu banco" fim={seta} onClick={() => navegar('compra-online')} />
         <Linha icone="check" titulo="Salvar pagamentos sozinho" descricao="Loja nova entra e espera você escolher a Categoria"
           fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar pagamentos sozinho"
             checked={salvarConhecidas} onChange={(e) => onMudarSalvarConhecidas(e.target.checked)} />} />

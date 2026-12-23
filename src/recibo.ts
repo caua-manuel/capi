@@ -33,11 +33,12 @@ export async function textoDoRecibo(dados: unknown, hoje: string): Promise<strin
   if (!pendente) return null;
   await gravarPendentesDoAtalho([pendente]);
   await registrarRecebidoPorPush(pendente.id, pendente.em ?? Date.now());
-  await salvarPagamentosQueChegaram(hoje);
+  let repetido = false;
+  await salvarPagamentosQueChegaram(hoje, () => { repetido = true; });
   if ((await listarPendentesDoAtalho()).some((p) => p.id === pendente.id)) return null;
   const resta = await restaEmTexto(hoje);
   if (!resta) return null;
   const loja = pendente.loja.slice(0, 40);
   if (await lerAjuste<boolean>(CHAVE_MODO_DISCRETO)) return `${loja}. ${resta}`;
-  return `${loja}, ${formatarReais(pendente.valor).replace(/,00$/, '')}. ${resta}`;
+  return `${loja}, ${formatarReais(pendente.valor).replace(/,00$/, '')}${repetido ? ', já contado' : ''}. ${resta}`;
 }

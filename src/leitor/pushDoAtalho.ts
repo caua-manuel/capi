@@ -149,7 +149,7 @@ export function interpretarPendentes(dados: unknown): PendenteDoAtalho[] {
     const cartao = typeof dado.cartao === 'string' ? dado.cartao.trim().slice(0, 60) : '';
     // A ponte guarda por 48 horas; um momento fora disso não é confiável.
     const emValido = typeof dado.em === 'number' && dado.em <= Date.now() + 60_000 && dado.em > Date.now() - 3 * 24 * 60 * 60 * 1000;
-    fila.push({ id: dado.id, valor, loja, ...(cartao ? { cartao } : {}), ...(emValido ? { em: dado.em } : {}) });
+    fila.push({ id: dado.id, valor, loja, ...(cartao ? { cartao } : {}), ...(emValido ? { em: dado.em } : {}), ...(dado.fonte === 'aviso' ? { fonte: 'aviso' } : {}) });
   }
   return fila;
 }

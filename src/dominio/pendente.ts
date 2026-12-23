@@ -8,6 +8,8 @@ export interface PendenteDoAtalho {
   cartao?: string;
   /** Quando o pagamento chegou à ponte, em milissegundos. A ponte antiga não manda. */
   em?: number;
+  /** Veio do aviso do banco (compra online). Ausente: da automação de Transação. */
+  fonte?: 'aviso';
 }
 
 /** A data da compra no fuso do aparelho, AAAA-MM-DD. */

@@ -65,6 +65,7 @@ import { Backup } from './telas/Backup';
 import { fatoDaCapi } from './motor/capiDoDia';
 import { Gastos } from './telas/Gastos';
 import { Tetos } from './telas/Tetos';
+import { CompraOnline } from './telas/CompraOnline';
 import { comecar, type PrimeirasRespostas } from './motor/comeco';
 import { PrimeiroDia, type CartaoDoPrimeiroDia } from './telas/PrimeiroDia';
 import { registrarBackupFeito } from './repositorio/backup';
@@ -702,6 +703,7 @@ export function App() {
         <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => navegar('inicio')} onContinuar={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
+      {rota === 'compra-online' && <CompraOnline />}
       {rota === 'nao-encontrada' && <NaoEncontrada />}
       {rota === 'categorias' && (
         <Categorias todas={todas} escondidas={escondidas} onAlternarEscondida={alternarEscondida}

@@ -198,7 +198,7 @@ export class CoordenacaoDoAtalho extends DurableObject<Ambiente> {
         if (!pagamento || referencia.expira <= Date.now()) continue;
         pendentes.push({
           id: referencia.id, valor: centavosParaTexto(pagamento.valor), loja: pagamento.loja,
-          ...(pagamento.cartao ? { cartao: pagamento.cartao } : {}),
+          ...(pagamento.cartao ? { cartao: pagamento.cartao } : {}), ...(pagamento.fonte ? { fonte: pagamento.fonte } : {}),
           // O momento sai do prazo da referência: o KV continua só com o valor, a Loja e o cartão.
           ...(comMomento ? { em: referencia.expira - TTL_EM_SEGUNDOS * 1000 } : {}),
         });

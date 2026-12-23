@@ -413,6 +413,15 @@ it('conta os pagamentos que expiraram sem chegar ao Capi, sem guardar valor nem 
   expect(JSON.stringify(await objeto.estadoDoTeste())).not.toMatch(/Banca|Padaria|1400/);
 });
 
+it('aceita a fonte "aviso" do Atalho e ignora qualquer outro valor nela', async () => {
+  enviarPush.mockImplementation(async () => new RespostaDoSimulador(null, { status: 201 }));
+  const codigo = await inscrever();
+  await pagar(codigo, { valor: '42,90', loja: 'Loja Online', fonte: 'aviso' });
+  await pagar(codigo, { valor: '10,00', loja: 'Padaria', fonte: 'Compra de R$ 10,00 aprovada' });
+  const fila = await (await entrega(codigo)).json() as { loja: string; fonte?: string }[];
+  expect(fila.map(({ loja, fonte }) => [loja, fonte])).toEqual([['Loja Online', 'aviso'], ['Padaria', undefined]]);
+});
+
 it('desligar apaga também a contagem de expirados', async () => {
   enviarPush.mockResolvedValue(new RespostaDoSimulador(null, { status: 201 }));
   const codigo = await inscrever();
