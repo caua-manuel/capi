@@ -143,3 +143,36 @@ it('guarda o nome do cartão quando a ponte manda, e ignora cartão que não é 
     { id: 'estranho', valor: 1200, loja: 'Padaria' },
   ]);
 });
+
+it('lê o momento do pagamento e ignora um momento estranho', () => {
+  const em = Date.now() - 3_600_000;
+  const ler = (valor: unknown) => interpretarPendentes([{ ...primeiro, em: valor }])[0];
+  expect(ler(em)).toEqual({ id: 'z-primeiro', valor: 4250, loja: 'Padaria', em });
+  for (const estranho of ['ontem', -1, Date.now() + 86_400_000, Date.now() - 5 * 86_400_000, null]) expect(ler(estranho)).not.toHaveProperty('em');
+});
+
+it('avisa uma vez quantos pagamentos expiraram, e só dos novos depois de dispensar', async () => {
+  vi.stubGlobal('localStorage', (() => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => m.set(k, v), removeItem: (k: string) => m.delete(k) }; })());
+  let total = '0';
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('[]', { headers: { 'X-Capi-Expirados': total } })));
+  const { buscarPendentesDoAtalho, dispensarPerdidos, pagamentosPerdidos } = await import('./pushDoAtalho');
+  await buscarPendentesDoAtalho('codigo');
+  expect(pagamentosPerdidos()).toBe(0);
+  total = '2';
+  await buscarPendentesDoAtalho('codigo');
+  await buscarPendentesDoAtalho('codigo');
+  expect(pagamentosPerdidos()).toBe(2);
+  dispensarPerdidos();
+  expect(pagamentosPerdidos()).toBe(0);
+  total = '3';
+  await buscarPendentesDoAtalho('codigo');
+  expect(pagamentosPerdidos()).toBe(1);
+});
+
+it('a ponte antiga, sem a contagem, não gera aviso', async () => {
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn() });
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')));
+  const { buscarPendentesDoAtalho, pagamentosPerdidos } = await import('./pushDoAtalho');
+  await buscarPendentesDoAtalho('codigo');
+  expect(pagamentosPerdidos()).toBe(0);
+});

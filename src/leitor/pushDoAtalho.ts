@@ -1,9 +1,10 @@
 import { valorEmCentavos } from './url';
 import type { PendenteDoAtalho } from '../dominio/pendente';
-import { gravarPendentesDoAtalho } from '../repositorio/pendentes';
+import { gravarPendentesDoAtalho, resolverRecebidosPorPush } from '../repositorio/pendentes';
 
 const CHAVE_DO_CODIGO = 'capi:codigo-do-aparelho';
 const CHAVE_EM_INSCRICAO = 'capi:codigo-em-inscricao';
+const CHAVE_DOS_PERDIDOS = 'capi:pagamentos-perdidos';
 const MUDOU_O_CODIGO = 'capi:mudou-o-codigo-do-aparelho';
 const enderecoDaPonte = (import.meta.env.VITE_PONTE_APPLE_PAY_URL ?? '').trim();
 const chavePublica = (import.meta.env.VITE_VAPID_CHAVE_PUBLICA ?? '').trim();
@@ -54,7 +55,33 @@ export function confirmarCodigoDoAparelho(codigo: string): void {
 export function apagarCodigoDoAparelho(): void {
   localStorage.removeItem(CHAVE_DO_CODIGO);
   localStorage.removeItem(CHAVE_EM_INSCRICAO);
+  localStorage.removeItem(CHAVE_DOS_PERDIDOS);
   window.dispatchEvent(new Event(MUDOU_O_CODIGO));
+}
+
+// A ponte manda o total de pagamentos que expiraram; o aparelho lembra quantos a pessoa já viu.
+function lerPerdidos(): { total: number; vistos: number } {
+  try {
+    const { total, vistos } = JSON.parse(localStorage.getItem(CHAVE_DOS_PERDIDOS) ?? '{}') as { total?: number; vistos?: number };
+    return { total: total ?? 0, vistos: vistos ?? 0 };
+  } catch {
+    return { total: 0, vistos: 0 };
+  }
+}
+
+function guardarPerdidos(perdidos: { total: number; vistos: number }): void {
+  try { localStorage.setItem(CHAVE_DOS_PERDIDOS, JSON.stringify(perdidos)); } catch { /* A próxima busca tenta de novo. */ }
+}
+
+/** Pagamentos que passaram de 48 horas na ponte sem o Capi abrir, ainda não vistos. */
+export function pagamentosPerdidos(): number {
+  const { total, vistos } = lerPerdidos();
+  return Math.max(0, total - vistos);
+}
+
+export function dispensarPerdidos(): void {
+  const { total } = lerPerdidos();
+  guardarPerdidos({ total, vistos: total });
 }
 
 export function ouvirMudancasDoCodigo(ouvinte: () => void): () => void {
@@ -120,7 +147,9 @@ export function interpretarPendentes(dados: unknown): PendenteDoAtalho[] {
     if (valor === null || !Number.isSafeInteger(valor) || valor <= 0 || !loja || ids.has(dado.id)) continue;
     ids.add(dado.id);
     const cartao = typeof dado.cartao === 'string' ? dado.cartao.trim().slice(0, 60) : '';
-    fila.push(cartao ? { id: dado.id, valor, loja, cartao } : { id: dado.id, valor, loja });
+    // A ponte guarda por 48 horas; um momento fora disso não é confiável.
+    const emValido = typeof dado.em === 'number' && dado.em <= Date.now() + 60_000 && dado.em > Date.now() - 3 * 24 * 60 * 60 * 1000;
+    fila.push({ id: dado.id, valor, loja, ...(cartao ? { cartao } : {}), ...(emValido ? { em: dado.em } : {}) });
   }
   return fila;
 }
@@ -139,7 +168,10 @@ export function buscarPendentesDoAtalho(codigo: string): Promise<void> {
     if (!recebidos) {
       const resposta = await pedir('pendentes/entrega', { method: 'GET', headers });
       if (!resposta.ok) throw new Error('Falha ao buscar Pendentes');
+      const expirados = Number(resposta.headers.get('X-Capi-Expirados') ?? 0);
       recebidos = interpretarPendentes(await resposta.json());
+      const jaGravados = await resolverRecebidosPorPush(recebidos.map(({ id }) => id));
+      if (Number.isSafeInteger(expirados) && expirados > 0) guardarPerdidos({ total: expirados, vistos: lerPerdidos().vistos + jaGravados });
       if (recebidos.length === 0) return;
       lotesNaoGravados.set(codigo, recebidos);
     }

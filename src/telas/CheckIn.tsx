@@ -38,7 +38,7 @@ export function CheckIn({ checkin, nomeDaCategoria, onEditar, salvoDoMesPassado,
           </p>
           {checkin.livrePorCategoria.length === 0 ? (
             <p className="texto-2" style={{ margin: '8px 0 0' }}>
-              Os Tetos por Categoria aparecem depois do primeiro mês. Por enquanto: ainda pode gastar <b className="num"><Valor centavos={checkin.aindaPodeGastar} semCentavos /></b> no mês, cerca de <span className="num"><Valor centavos={checkin.porDia} semCentavos /></span> por dia.
+              Os Tetos por Categoria aparecem depois do primeiro mês. Por enquanto: {checkin.semana.resta >= 0 ? 'restam' : 'esta semana passou'} <b className="num"><Valor centavos={Math.abs(checkin.semana.resta)} semCentavos /></b>{checkin.semana.resta >= 0 ? ' nesta semana' : ''}.
             </p>
           ) : (
             <ul className="lista-divisao">
@@ -59,7 +59,7 @@ export function CheckIn({ checkin, nomeDaCategoria, onEditar, salvoDoMesPassado,
 
         {checkin.semCategoria.length > 0 && (
           <section className="cartao" style={{ margin: '12px 0 0' }} aria-label="Gastos para confirmar">
-            <h2 className="titulo">{checkin.semCategoria.length === 1 ? '1 gasto do Apple Pay sem categoria' : `${checkin.semCategoria.length} gastos do Apple Pay sem categoria`}</h2>
+            <h2 className="titulo">{checkin.semCategoria.length === 1 ? '1 gasto sem Categoria' : `${checkin.semCategoria.length} gastos sem Categoria`}</h2>
             <ul className="lista-categorias">
               {checkin.semCategoria.map((l) => (
                 <li key={l.id}>

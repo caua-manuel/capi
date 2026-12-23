@@ -26,8 +26,8 @@ describe('Capi do dia', () => {
     expect(r).toMatchObject({ figurinha: 'cama', destino: 'checkin' });
   });
 
-  it('mês acima do plano usa uma frase sem culpa', () => {
-    const r = capiDoDia({ hoje, avisos: [], aindaPodeGastar: -5000 });
+  it('semana acima do valor usa uma frase sem culpa', () => {
+    const r = capiDoDia({ hoje, avisos: [], restaNaSemana: -5000 });
     expect(r.figurinha).toBe('bateria-fraca');
     expect(r.frase).toMatch(/sem culpa/i);
   });

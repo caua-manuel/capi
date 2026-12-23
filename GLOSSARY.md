@@ -46,6 +46,10 @@ _Evitar_: transação, despesa, gasto (como termo técnico)
 A classe de um Lançamento, que pertence a um Grupo. Existem 17 padrão (Mercado, Delivery, Comida fora, Transporte por app, Combustível, Transporte, Compras online, Compras, Lazer, Assinaturas, Saúde, Treino, Educação, Casa e contas, Cuidados pessoais, Pix para pessoas, Outros), que podem ser escondidas mas não apagadas, e as que o Usuário cria.
 _Evitar_: tag, etiqueta
 
+**Sem Categoria**:
+Um Lançamento que já conta no Valor da semana e ainda espera o Usuário escolher a Categoria. Até lá, soma em Outros e não ensina a Loja.
+_Evitar_: pendente (esse é o pagamento na ponte), não categorizado
+
 **Loja**:
 O estabelecimento de um Lançamento (iFood, Uber). Nunca é uma Categoria.
 _Evitar_: merchant, comerciante
@@ -54,11 +58,31 @@ _Evitar_: merchant, comerciante
 O segredo aleatório criado no Capi instalado para autorizar as chamadas à ponte do Atalho do Apple Pay. Só o aparelho guarda o código. A ponte identifica a inscrição de push pelo hash SHA-256.
 
 **Pendente**:
-Um pagamento que a ponte do Atalho do Apple Pay guarda por até 48 horas, até o Capi confirmar a gravação no aparelho. No Capi, fica na fila até o Usuário confirmar a Categoria e salvar o Lançamento ou tocar em Descartar.
+Um pagamento que a ponte do Atalho do Apple Pay guarda por até 48 horas, até o Capi confirmar a gravação no aparelho. Ao chegar no Capi, vira Lançamento sozinho; se a Loja for nova, espera a Categoria. Com essa opção desligada ou depois de Desfazer, fica na fila até o Usuário salvar ou tocar em Descartar.
 
 **Grupo**:
 Um dos três baldes da regra 50-30-20: Essencial, Estilo de vida, Guardar/quitar.
 _Evitar_: tipo, macro-categoria
+
+**Limite da Fatura**:
+Quanto a Fatura pode custar num ciclo: a renda menos os Fixos fora do cartão, as parcelas de Dívidas, os Anuais e o que o Usuário quer guardar. O Capi sugere e o Usuário confirma.
+_Evitar_: orçamento, limite do cartão (o limite de crédito do banco)
+
+**Valor da semana**:
+A parte do Limite da Fatura que cabe aos dias da semana, de segunda a domingo ou até a Fatura fechar. É o número principal do Capi. O que sobra dele é o **Resta**.
+_Evitar_: saldo, limite semanal
+
+**Conferência**:
+A comparação entre o total da Fatura aberta que o banco mostra e o total que o Capi tem. Pix e débito ficam de fora.
+_Evitar_: Conciliação (essa junta linhas da Fatura importada), sincronização
+
+**Ajuste**:
+A diferença aceita numa Conferência. O primeiro de um cartão corrige o começo; os outros descontam da semana. Sai quando a Fatura daquele ciclo é importada.
+_Evitar_: correção, lançamento de ajuste
+
+**Folga**:
+O que sobra do Limite da Fatura além do ritmo do ciclo. Aparece à parte e não aumenta as semanas seguintes.
+_Evitar_: sobra (a Sobra é do Diagnóstico), saldo extra
 
 **Teto**:
 O limite de gasto de uma Categoria num Mês do plano.

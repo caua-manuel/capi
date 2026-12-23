@@ -1,13 +1,18 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import { navegar, type Rota } from './rotas';
+import { PRIVACIDADE } from './textosDePrivacidade';
 import type { Aparencia } from './aparencia';
 import type { PreferenciasDeAvisosPush } from '../motor/avisosPush';
+import type { AtualizacaoDoCapi, ResultadoDaProcura } from '../atualizacaoDoCapi';
 
 interface Props {
   discreto: boolean;
   /** Está no Safari do iPhone, fora da Tela de Início: mostra o atalho para a tela de instalação. */
   podeInstalar: boolean;
+  /** Versão nova já baixada, à espera de ativar. */
+  atualizacao: AtualizacaoDoCapi | null;
+  onProcurarAtualizacao: () => Promise<ResultadoDaProcura>;
   aparencia: Aparencia;
   onMudarAparencia: (a: Aparencia) => void;
   onAlternarDiscreto: () => void;
@@ -58,7 +63,7 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas,
+export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualizacao, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas,
   avisosPush, onMudarAvisoPush, erroDosAvisos, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup, resumoDosCartoes }: Props) {
   const itensDoPlano: Item[] = [
     { rota: 'onboarding', icone: 'lapis', titulo: 'Suas respostas', descricao: 'Renda, moradia, fixos, dívidas e objetivos' },
@@ -71,6 +76,24 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
     { rota: 'parametros', icone: 'percentual', titulo: 'Parâmetros', descricao: resumoDosParametros },
     { rota: 'categorias', icone: 'etiqueta', titulo: 'Categorias', descricao: `${categoriasPadrao} padrão · ${categoriasProprias} ${categoriasProprias === 1 ? 'sua' : 'suas'}` },
   ];
+
+  const [procura, setProcura] = useState<ResultadoDaProcura | 'procurando' | null>(null);
+  async function atualizarCapi() {
+    if (atualizacao) {
+      atualizacao.aplicar();
+      return;
+    }
+    if (procura === 'procurando') return;
+    setProcura('procurando');
+    setProcura(await onProcurarAtualizacao().catch((): ResultadoDaProcura => 'sem-conexao'));
+  }
+  const descricaoDaVersao = atualizacao?.aplicando ? 'Atualizando…'
+    : atualizacao ? 'Nova versão pronta. Toque para atualizar'
+    : procura === 'procurando' ? 'Procurando versão nova…'
+    : procura === 'em-dia' ? 'Você já está na versão mais nova'
+    : procura === 'sem-conexao' ? 'Sem internet agora. Tente de novo depois'
+    : procura === 'indisponivel' ? 'Este navegador não atualiza sozinho. Recarregue a página'
+    : 'Procurar versão nova. Seus dados não mudam';
 
   return (
     <main className="tela">
@@ -86,7 +109,7 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
       <Grupo titulo="Privacidade">
         <Linha icone="olhoFechado" titulo="Modo discreto" descricao="Esconde os valores"
           fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Modo discreto" checked={discreto} onChange={onAlternarDiscreto} />} />
-        <Linha icone="escudo" verde titulo="Dados do Plano só neste celular" descricao="Sem login" />
+        <Linha icone="escudo" verde titulo={PRIVACIDADE.tituloEmAjustes} descricao={PRIVACIDADE.ponte} />
       </Grupo>
 
       <Grupo titulo="Aparência">
@@ -102,8 +125,8 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
 
       <Grupo titulo="Atalhos do iPhone">
         <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="Receba uma notificação para categorizar ao pagar" fim={seta} onClick={() => navegar('atalho')} />
-        <Linha icone="check" titulo="Salvar automático lojas conhecidas" descricao="Usa a Categoria que você escolheu para a Loja"
-          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar automático lojas conhecidas"
+        <Linha icone="check" titulo="Salvar pagamentos sozinho" descricao="Loja nova entra e espera você escolher a Categoria"
+          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar pagamentos sozinho"
             checked={salvarConhecidas} onChange={(e) => onMudarSalvarConhecidas(e.target.checked)} />} />
         <Linha icone="etiqueta" titulo="Lojas aprendidas" descricao="Corrija ou apague a Categoria lembrada" fim={seta} onClick={() => navegar('lojas-aprendidas')} />
         {podeInstalar && (
@@ -135,6 +158,11 @@ export function Ajustes({ discreto, podeInstalar, aparencia, onMudarAparencia, o
 
       <Grupo titulo="Backup">
         <Linha icone="baixar" titulo="Exportar e restaurar" descricao={`${resumoDoBackup} · senha opcional`} fim={seta} onClick={() => navegar('backup')} />
+      </Grupo>
+
+      <Grupo titulo="Sobre o Capi">
+        <Linha icone="grafico" titulo="Meu uso" descricao="Quantos dias você abriu o Capi, só neste aparelho" fim={seta} onClick={() => navegar('meu-uso')} />
+        <Linha icone="repetir" titulo="Atualizar Capi" descricao={descricaoDaVersao} fim={seta} onClick={() => void atualizarCapi()} />
       </Grupo>
 
       <p className="rotulo" style={{ margin: '16px 28px 0', textAlign: 'center', color: 'var(--tx3)' }}>

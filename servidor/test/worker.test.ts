@@ -19,6 +19,15 @@ beforeAll(async () => {
         async agendaDoTeste() {
           return (await this.ctx.storage.get('estado'))?.agenda;
         }
+        async estadoDoTeste() {
+          return this.ctx.storage.get('estado');
+        }
+        async expirarFilaDoTeste() {
+          const estado = await this.ctx.storage.get('estado');
+          for (const referencia of estado.fila) referencia.expira = Date.now() - 1;
+          await this.ctx.storage.put('estado', estado);
+          await this.alarm();
+        }
         async expirarAgendaDoTeste() {
           const estado = await this.ctx.storage.get('estado');
           estado.agenda.expira = Date.now() - 1;
@@ -84,6 +93,8 @@ async function agendaNoSimulador(codigo: string) {
   return namespace.get(namespace.idFromName(hashDoTeste(codigo))) as unknown as {
     agendaDoTeste(): Promise<{ itens: { texto: string; horario: number }[]; expira: number } | undefined>;
     expirarAgendaDoTeste(): Promise<void>;
+    estadoDoTeste(): Promise<unknown>;
+    expirarFilaDoTeste(): Promise<void>;
   };
 }
 
@@ -272,8 +283,8 @@ it('expira em 48 horas, guarda só o valor e a Loja e entrega a fila a uma únic
   expect((await kv.list({ prefix })).keys).toEqual([]);
   await expect.poll(() => enviados.length).toBe(2);
   expect(enviados.map((texto) => JSON.parse(texto))).toEqual(expect.arrayContaining([
-    { id: (fila[0] as { id: string }).id, texto: 'R$ 1.234,50 · Mercado 3x — toque para categorizar' },
-    { id: (fila[1] as { id: string }).id, texto: 'R$ 9,07 · 99 Food — toque para categorizar' },
+    { id: (fila[0] as { id: string }).id, texto: 'Mercado 3x, R$ 1.234,50. Toque para ver sua semana.', pagamento: { valor: '1234,50', loja: 'Mercado 3x', em: expect.any(Number) } },
+    { id: (fila[1] as { id: string }).id, texto: '99 Food, R$ 9,07. Toque para ver sua semana.', pagamento: { valor: '9,07', loja: '99 Food', em: expect.any(Number) } },
   ]));
 });
 
@@ -366,6 +377,60 @@ it('apaga Avisos ao revogar e recusa novos agendamentos para o código revogado'
   expect(await objeto.agendaDoTeste()).toBeUndefined();
   expect((await agendar(codigo, [aviso])).status).toBe(401);
   expect((await agendar(novoCodigo(), [aviso])).status).toBe(401);
+});
+
+const entrega = (codigo: string) => pendentes(codigo, ORIGEM, '/pendentes/entrega');
+
+it('entrega o momento do pagamento sem guardar nada além do valor e da Loja', async () => {
+  enviarPush.mockResolvedValue(new RespostaDoSimulador(null, { status: 201 }));
+  const codigo = await inscrever();
+  const antes = Date.now();
+  expect((await pagar(codigo, { valor: '12,00', loja: 'Padaria' })).status).toBe(202);
+  const [pendente] = await (await entrega(codigo)).json() as { em: number }[];
+  expect(pendente.em).toBeGreaterThanOrEqual(antes - 1000);
+  expect(pendente.em).toBeLessThanOrEqual(Date.now());
+  const kv = await simulador.getKVNamespace('PENDENTES');
+  const { keys } = await kv.list({ prefix: hashDoTeste(codigo) });
+  expect(await kv.get(keys[0].name, 'json')).toEqual({ valor: 1200, loja: 'Padaria' });
+});
+
+it('conta os pagamentos que expiraram sem chegar ao Capi, sem guardar valor nem Loja', async () => {
+  enviarPush.mockResolvedValue(new RespostaDoSimulador(null, { status: 201 }));
+  const codigo = await inscrever();
+  await pagar(codigo, { valor: '12,00', loja: 'Padaria' });
+  await pagar(codigo, { valor: '13,00', loja: 'Mercado' });
+  expect((await entrega(codigo)).headers.get('X-Capi-Expirados')).toBe('0');
+  await pagar(codigo, { valor: '14,00', loja: 'Banca' });
+
+  const objeto = await agendaNoSimulador(codigo);
+  await objeto.expirarFilaDoTeste();
+  const resposta = await entrega(codigo);
+  // Os dois primeiros já tinham sido entregues; só a Banca se perdeu.
+  expect(resposta.headers.get('X-Capi-Expirados')).toBe('1');
+  expect(resposta.headers.get('Access-Control-Expose-Headers')).toContain('X-Capi-Expirados');
+  expect(await resposta.json()).toEqual([]);
+  expect((await entrega(codigo)).headers.get('X-Capi-Expirados')).toBe('1');
+  expect(JSON.stringify(await objeto.estadoDoTeste())).not.toMatch(/Banca|Padaria|1400/);
+});
+
+it('desligar apaga também a contagem de expirados', async () => {
+  enviarPush.mockResolvedValue(new RespostaDoSimulador(null, { status: 201 }));
+  const codigo = await inscrever();
+  await pagar(codigo, { valor: '14,00', loja: 'Banca' });
+  const objeto = await agendaNoSimulador(codigo);
+  await objeto.expirarFilaDoTeste();
+  await entrega(codigo);
+  expect((await desligar(codigo)).status).toBe(204);
+  expect(await objeto.estadoDoTeste()).toBe(true);
+});
+
+it('a notificação do pagamento espera o iPhone voltar por até 48 horas; o teste, por 5 minutos', async () => {
+  enviarPush.mockClear().mockImplementation(async () => new RespostaDoSimulador(null, { status: 201 }));
+  const codigo = await inscrever();
+  await pagar(codigo, { valor: '12,00', loja: 'Padaria' });
+  await vi.waitFor(() => expect(enviarPush).toHaveBeenCalledTimes(1));
+  await postar('/teste', { codigo });
+  expect(enviarPush.mock.calls.map(([p]) => p.headers.get('TTL'))).toEqual(['172800', '300']);
 });
 
 it('limita a 60 chamadas por Código do aparelho por hora e ainda permite apagar os dados', async () => {

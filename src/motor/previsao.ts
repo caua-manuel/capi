@@ -1,5 +1,6 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
 import { cartaoDe, type CartoesDoUsuario, type DatasDoCartao } from '../dominio/cartao';
+import type { AjusteDaFatura } from '../dominio/limiteDaFatura';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
 import { lojaPreenchida, type Lancamento } from '../dominio/lancamento';
@@ -10,7 +11,7 @@ import { detectarRecorrentes, type Recorrente } from './recorrentes';
 
 export type { Cartao, DatasDoCartao } from '../dominio/cartao';
 
-export type OrigemDoItem = 'lancamento' | 'parcela' | 'recorrente' | 'fixo';
+export type OrigemDoItem = 'lancamento' | 'parcela' | 'recorrente' | 'fixo' | 'ajuste';
 
 export interface ItemDaPrevisao {
   origem: OrigemDoItem;
@@ -99,6 +100,8 @@ export interface EntradaDaPrevisao {
   faturas: readonly Fatura[];
   fixos: readonly Fixo[];
   recorrentes: readonly Recorrente[];
+  /** Diferenças aceitas na Conferência com o banco. */
+  ajustes?: readonly AjusteDaFatura[];
   iofInternacional: number;
 }
 
@@ -146,6 +149,10 @@ export function preverFatura(e: EntradaDaPrevisao): PrevisaoDeFatura {
     itens.push({ origem: 'recorrente', loja: r.loja, valor, categoriaId: r.categoriaId ?? 'assinaturas', data });
   }
 
+  for (const a of e.ajustes ?? []) {
+    if (noCiclo(a.data)) itens.push({ origem: 'ajuste', loja: 'Ajuste', valor: a.valor, categoriaId: 'outros', data: a.data });
+  }
+
   return {
     ciclo,
     diasAteFechamento: diferencaEmDias(e.hoje, ciclo.ate),
@@ -182,6 +189,7 @@ export interface EntradaDasPrevisoes {
   lancamentos: readonly Lancamento[];
   faturas: readonly Fatura[];
   fixos: readonly Fixo[];
+  ajustes?: readonly AjusteDaFatura[];
   iofInternacional: number;
 }
 
@@ -194,7 +202,7 @@ export function preverFaturasPorCartao(e: EntradaDasPrevisoes): PrevisaoDoCartao
     const doCartao = (cartaoId: string | undefined) => cartaoDe(cartaoId, e.cartoes) === cartao.id;
     const faturas = e.faturas.filter((f) => doCartao(f.cartaoId));
     const previsao = preverFatura({
-      hoje: e.hoje, cartao, faturas,
+      hoje: e.hoje, cartao, faturas, ajustes: (e.ajustes ?? []).filter((a) => a.cartaoId === cartao.id),
       lancamentos: e.lancamentos.filter((l) => doCartao(l.cartaoId)),
       fixos: cartao.id === e.cartoes.padrao ? e.fixos : [],
       recorrentes: detectarRecorrentes(faturas, e.iofInternacional),

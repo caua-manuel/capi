@@ -43,6 +43,7 @@ export interface AjustesDoPlano {
 // Regras de estado das barras (DESIGN.md e motor-financeiro.md).
 const ATENCAO_A_PARTIR_DE = 0.85;
 const MESES_DE_HISTORICO = 3;
+const PRIMEIRA_METADE = 15;
 
 /** Arredonda para baixo em reais de 10 em 10, para os Tetos ficarem redondos e nunca passarem do limite. */
 const redondo = (v: number): Centavos => Math.max(0, Math.floor(v / 1000) * 1000);
@@ -88,6 +89,21 @@ export function tetoDepoisDoGasto(
   return { gastoDepois, teto: t.teto, estado: estadoDoUso(uso) };
 }
 
+/**
+ * Quantos meses o histórico cobre. O primeiro mês de todos, quando os dados só começam na segunda metade dele
+ * (uma Fatura que atravessa dois meses), conta só a parte coberta. Nunca menos de um mês, para poucos dias não
+ * virarem um Teto enorme.
+ */
+function contarMeses(historico: readonly Lancamento[], todos: readonly Lancamento[]): number {
+  const meses = new Set(historico.map((l) => mesDaData(l.data)));
+  if (meses.size === 0) return 0;
+  const primeira = todos.reduce((m, l) => (l.data < m ? l.data : m), historico[0]!.data);
+  const dia = Number(primeira.slice(8, 10));
+  const mes = mesDaData(primeira);
+  if (!meses.has(mes) || dia <= PRIMEIRA_METADE) return meses.size;
+  return Math.max(1, meses.size - 1 + (diasNoMes(mes) - dia + 1) / diasNoMes(mes));
+}
+
 export function planejar(e: EntradaDoPlano): Plano {
   const mes = mesDaData(e.hoje);
   const d = e.diagnostico;
@@ -101,7 +117,7 @@ export function planejar(e: EntradaDoPlano): Plano {
   // Média mensal por Categoria nos últimos meses que têm algum Lançamento.
   const mesesDoHistorico = Array.from({ length: MESES_DE_HISTORICO }, (_, i) => somarMeses(mes, -(i + 1)));
   const doHistorico = e.lancamentos.filter((l) => mesesDoHistorico.includes(mesDaData(l.data)));
-  const mesesComDados = new Set(doHistorico.map((l) => mesDaData(l.data))).size;
+  const mesesComDados = contarMeses(doHistorico, e.lancamentos);
   const media = new Map<string, number>();
   for (const l of doHistorico) media.set(l.categoriaId, (media.get(l.categoriaId) ?? 0) + l.valor);
   for (const [id, total] of media) media.set(id, total / Math.max(1, mesesComDados));

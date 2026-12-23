@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Categoria, Grupo } from '../dominio/categorias';
+import { ID_OUTROS, type Categoria, type Grupo } from '../dominio/categorias';
 import { FormNovaCategoria } from '../componentes/FormNovaCategoria';
 import { normalizar } from '../leitor/normalizar';
 import { lojaPreenchida, type Lancamento, type OrigemDoLancamento } from '../dominio/lancamento';
-import { categoriaAprendida, lerLancamento, sugerirCategoria, type LeituraDeLancamento, type RegrasDeEstabelecimento } from '../leitor/leitor';
+import { categoriaAprendida, categoriaDeLojaParecida, lerLancamento, sugerirCategoria, type LeituraDeLancamento, type RegrasDeEstabelecimento } from '../leitor/leitor';
 import { valorEmCentavos } from '../leitor/url';
-import type { PendenteDoAtalho } from '../dominio/pendente';
+import { dataDoPagamento, type PendenteDoAtalho } from '../dominio/pendente';
 import { Icone } from '../componentes/Icone';
 import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, mesDe, nomeDaLoja, rotuloDaData } from './formato';
 import { tetoDepoisDoGasto, type Plano } from '../motor/plano';
 import { gerarParcelas } from '../motor/parcelas';
 import type { Cartao } from '../dominio/cartao';
+import { dicaParaSalvar } from './dicaDoNovoGasto';
 
 export interface PreenchimentoDoGasto {
   texto: string;
@@ -54,27 +55,29 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
     editando ? centavosParaTexto(editando.valor) : (preenchimento?.texto ?? ''),
   );
   const [lojaEditada, setLojaEditada] = useState(() => editando ? lojaPreenchida(editando.loja) : '');
-  const [categoriaEscolhida, setCategoriaEscolhida] = useState<string | null>(editando?.categoriaId ?? null);
-  const [data, setData] = useState(editando?.data ?? hoje());
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState<string | null>(editando && !editando.semCategoria ? editando.categoriaId : null);
+  const [data, setData] = useState(editando?.data ?? (preenchimento?.pendente && dataDoPagamento(preenchimento.pendente)) ?? hoje());
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const campo = useRef<HTMLInputElement>(null);
   const origem: OrigemDoLancamento = editando?.origem ?? preenchimento?.origem ?? 'manual';
 
   const leitura = useMemo<LeituraDeLancamento>(() => {
-    if (editando) return { valor: valorEmCentavos(texto), loja: lojaEditada.trim(), categoriaId: editando.categoriaId };
+    if (editando) return { valor: valorEmCentavos(texto), loja: lojaEditada.trim(), categoriaId: editando.semCategoria ? null : editando.categoriaId };
     if (preenchimento?.pendente && texto === preenchimento.texto) {
       const { valor, loja } = preenchimento.pendente;
       return { valor, loja, categoriaId: sugerirCategoria(loja, categorias, regras) };
     }
     return lerLancamento(texto, categorias, regras);
   }, [texto, lojaEditada, editando, categorias, regras, preenchimento]);
-  const aprendida = categoriaAprendida(leitura.loja, todasCategorias, regras);
+  // À mão, a Loja digitada pode ser só parte do nome aprendido ("padaria real" e "PADARIA REAL LTDA").
+  const aprendida = categoriaAprendida(leitura.loja, todasCategorias, regras)
+    ?? (!editando && !preenchimento?.pendente ? categoriaDeLojaParecida(leitura.loja, todasCategorias, regras) : null);
   const categoriaAtual = categoriaEscolhida ?? aprendida ?? leitura.categoriaId;
   // Parcelar só vale para gasto novo: editar mexe numa Parcela só.
   const parcelas = !editando && leitura.parcelas ? leitura.parcelas : 1;
-  const faltaConfirmarCategoria = Boolean(preenchimento?.pendente) && categoriaEscolhida === null && !aprendida;
-  const pode = leitura.valor !== null && leitura.valor > 0 && categoriaAtual !== null && !faltaConfirmarCategoria && !salvando;
+  const pode = leitura.valor !== null && leitura.valor > 0 && !salvando;
+  const dica = salvando || editando ? null : dicaParaSalvar({ texto, valor: leitura.valor });
 
   const teto = useMemo(() => {
     if (!plano || categoriaAtual === null || !leitura.valor) return null;
@@ -83,7 +86,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
   }, [plano, categoriaAtual, leitura.valor, editando, data]);
 
   useEffect(() => {
-    if (!editando && !preenchimento) campo.current?.focus();
+    if (!editando && !preenchimento?.pendente) campo.current?.focus();
   }, [editando, preenchimento]);
 
   useEffect(() => {
@@ -94,13 +97,20 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
   }, [preenchimento?.pendente, onFechar, salvando]);
 
   async function salvar() {
-    if (!pode || leitura.valor === null || categoriaAtual === null) return;
+    if (!pode && dica) {
+      // O botão parece apagado, mas o toque explica o que falta.
+      campo.current?.focus();
+      return;
+    }
+    if (!pode || leitura.valor === null) return;
+    const { semCategoria: _esperava, ...anterior } = editando ?? {};
     const base: Lancamento = {
-      ...editando,
+      ...anterior,
       id: editando?.id ?? crypto.randomUUID(),
       valor: leitura.valor,
       loja: leitura.loja,
-      categoriaId: categoriaAtual,
+      categoriaId: categoriaAtual ?? ID_OUTROS,
+      ...(categoriaAtual === null ? { semCategoria: true } : {}),
       data,
       origem,
       criadoEm: editando?.criadoEm ?? new Date().toISOString(),
@@ -180,7 +190,7 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <span className="rotulo" style={{ padding: '0 4px', fontSize: 13 }}>Categoria</span>
-          {faltaConfirmarCategoria && <span className="rotulo">Toque em uma Categoria para confirmar.</span>}
+          {categoriaAtual === null && leitura.valor !== null && <span className="rotulo">Pode salvar agora e escolher depois.</span>}
           <div className="chips">
             {todasCategorias.filter((c) => c.id === categoriaAtual || categorias.some((visivel) => visivel.id === c.id)).map((c) => (
               <button key={c.id} type="button" className="chip" aria-pressed={c.id === categoriaAtual}
@@ -223,10 +233,11 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
         </label>
 
         {erro && <p className="rotulo" role="alert">{erro}</p>}
-        <button type="button" className="botao-principal" disabled={!pode} onClick={salvar}>
+        <button type="button" className="botao-principal salvar-a-vista" disabled={salvando || (!pode && !dica)} aria-disabled={!pode} onClick={salvar} aria-describedby={dica ? 'dica-para-salvar' : undefined}>
           {editando ? 'Salvar alterações' : 'Salvar gasto'}
           <span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span>
         </button>
+        {dica && <p id="dica-para-salvar" className="rotulo dica-para-salvar" aria-live="polite">{dica}</p>}
         {editando && onApagar && (
           <button type="button" className="botao-apagar" onClick={() => onApagar(editando.id)}>
             <Icone nome="lixo" tamanho={18} />Apagar gasto

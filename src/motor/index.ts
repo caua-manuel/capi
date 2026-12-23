@@ -14,10 +14,11 @@ import { analisarDividas, type AnaliseDasDividas } from './dividas';
 import { detectarRecorrentes, type Recorrente } from './recorrentes';
 import type { Fatura } from '../dominio/fatura';
 import type { CartoesDoUsuario } from '../dominio/cartao';
-import { preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
+import { cicloDaFatura, preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
 import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
-import { gastoAteOSalario, type GastoAteOSalario } from './salario';
+import { totalDaFatura, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
+import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 
 import { evolucaoDaFatura, type EvolucaoDaFatura } from './evolucao';
 import { sugerirInvestimento, type SugestaoDeInvestimento } from './investir';
@@ -45,6 +46,12 @@ export interface EntradaDoMotor {
   ultimaAbertura?: string;
   /** O que o Usuário aplicou pelo simulador "E se…". */
   ajustesDoPlano?: AjustesDoPlano;
+  /** Os Limites da Fatura que o Usuário confirmou. Sem nenhum, vale o sugerido. */
+  limitesDaFatura?: readonly LimiteDaFatura[];
+  /** De onde sai o que cada Fatura fechada passou do Limite. */
+  respostasDoEstouro?: RespostasDoEstouro;
+  /** Diferenças entre o banco e o Capi. */
+  ajustesDaFatura?: readonly AjusteDaFatura[];
   /** Compra simulada pelo "Posso comprar?". */
   compra?: { valor: Centavos; parcelas: number };
 }
@@ -63,7 +70,8 @@ export interface SaidaDoMotor {
   diagnostico: Diagnostico;
   mesDoPlano: MesDoPlano;
   plano: Plano;
-  gastoHoje: GastoAteOSalario | null;
+  /** O número principal: quanto dá para gastar até domingo, dentro do Limite da Fatura. */
+  semana: ValorDaSemana;
   metas: PlanoDasMetas;
   /** Nulo quando não há Dívidas. */
   dividas: AnaliseDasDividas | null;
@@ -78,6 +86,19 @@ export interface SaidaDoMotor {
   investimento: SugestaoDeInvestimento | null;
   /** Os últimos 6 meses do cartão por Grupo e o destaque de alta seguida. */
   evolucao: EvolucaoDaFatura;
+}
+
+function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugerido' | 'disponivel'> {
+  return {
+    hoje: e.hoje, limites: e.limitesDaFatura ?? [], respostasDoEstouro: e.respostasDoEstouro ?? {}, diaDoSalario: e.onboarding.diaDoSalario, cartoes: e.cartoes,
+    lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos, ajustes: e.ajustesDaFatura ?? [],
+    iofInternacional: e.parametros.iofInternacional,
+  };
+}
+
+/** O total da Fatura aberta de um cartão no Capi, para comparar com o que o banco mostra. */
+export function faturaNoCapi(e: EntradaDoMotor, cartaoId: string): Centavos {
+  return totalDaFatura({ ...entradaDaSemana(e), limiteSugerido: 0, disponivel: 0 }, cartaoId);
 }
 
 /** A função de entrada do Motor: puro, sem tela e sem ler nem gravar dados. */
@@ -98,16 +119,18 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     guardaPorMes: e.onboarding.guardaPorMes,
   });
   const metas = metasCom(0);
-  const gastoHoje = gastoAteOSalario(e.hoje, e.onboarding.diaDoSalario, diagnostico.renda, mesDoPlano.totalDosFixos, metas.aporteTotal, e.lancamentos);
+  const foraDoCartao = doMes.filter((f) => f.forma === 'fora').reduce((s, f) => s + f.valor, 0);
+  const disponivel = diagnostico.renda - foraDoCartao - diagnostico.parcelas - diagnostico.anuaisPorMes;
+  const semana = valorDaSemana({ ...entradaDaSemana(e), disponivel, limiteSugerido: Math.max(0, disponivel - planoBase.guardarPorMes) });
   const dividas = analisarDividas(e.onboarding.dividas, diagnostico.sobra, diagnostico.renda, e.onboarding.pagaAlemDasParcelas);
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);
   const previsoes = e.cartoes ? preverFaturasPorCartao({
     hoje: e.hoje, cartoes: e.cartoes, lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos,
-    iofInternacional: e.parametros.iofInternacional,
+    ajustes: e.ajustesDaFatura, iofInternacional: e.parametros.iofInternacional,
   }) : [];
   const previsao = somarPrevisoes(previsoes);
   const avisos = escolherAvisos({
-    hoje: e.hoje, onboarding: e.onboarding, plano, metas, recorrentes, avisosMostrados: e.avisosMostrados ?? [], ultimaAbertura: e.ultimaAbertura,
+    hoje: e.hoje, onboarding: e.onboarding, plano, semana, metas, recorrentes, avisosMostrados: e.avisosMostrados ?? [], ultimaAbertura: e.ultimaAbertura,
   });
   const dicas = gerarDicas({
     hoje: e.hoje, onboarding: e.onboarding, diagnostico, plano, metas, recorrentes, lancamentos: e.lancamentos, faturas: e.faturas ?? [],
@@ -118,5 +141,19 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     ? sugerirInvestimento(e.onboarding.perfilDeInvestidor, reservaCompleta)
     : null;
   const evolucao = evolucaoDaFatura({ hoje: e.hoje, lancamentos: e.lancamentos, categorias: e.categorias });
-  return { diagnostico, mesDoPlano, plano, gastoHoje, metas, dividas, recorrentes, previsao, previsoes, avisos, dicas, investimento, evolucao };
+  return { diagnostico, mesDoPlano, plano, semana, metas, dividas, recorrentes, previsao, previsoes, avisos, dicas, investimento, evolucao };
+}
+
+/**
+ * Guarda a diferença entre a Fatura aberta no banco e a do Capi, no lugar do valor inicial informado antes neste
+ * ciclo. Os Ajustes das conferências ficam: eles já desceram da semana.
+ */
+export function informarFatura(e: EntradaDoMotor, cartaoId: string, valorNoBanco: Centavos, id: string): AjusteDaFatura[] {
+  const cartao = e.cartoes?.cartoes.find((c) => c.id === cartaoId);
+  const atuais = [...(e.ajustesDaFatura ?? [])];
+  if (!cartao) return atuais;
+  const { de, ate } = cicloDaFatura(e.hoje, cartao);
+  const outros = atuais.filter((a) => !a.inicial || a.cartaoId !== cartaoId || a.data < de || a.data > ate);
+  const valor = valorNoBanco - faturaNoCapi({ ...e, ajustesDaFatura: outros }, cartaoId);
+  return valor === 0 ? outros : [...outros, { id, cartaoId, data: e.hoje, valor, inicial: true }];
 }

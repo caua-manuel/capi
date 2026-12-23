@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Lancamento } from '../dominio/lancamento';
 import { fazerCheckin } from './checkin';
+import { calcular } from './index';
 import { ana, entrada } from './teste/pessoas';
 
 let seq = 0;
@@ -16,6 +17,11 @@ describe('Check-in semanal', () => {
   it('conta os dias até o domingo', () => {
     expect(fazerCheckin(entrada(ana)).diasAteDomingo).toBe(3);
     expect(fazerCheckin(entrada(ana, { hoje: '2026-12-13' })).diasAteDomingo).toBe(0);
+  });
+
+  it('mostra o mesmo Valor da semana do Início', () => {
+    const e = entrada(ana, { lancamentos: [gasto(5000, 'mercado', '2026-12-09')] });
+    expect(fazerCheckin(e).semana).toEqual(calcular(e).semana);
   });
 
   it('mostra quanto ainda pode gastar até domingo em cada Categoria, sem passar do que resta no Teto', () => {
@@ -51,6 +57,14 @@ describe('Check-in semanal', () => {
     const lancamentos = [gasto(10000, 'mercado', '2026-12-08'), gasto(900000, 'mercado', '2026-12-01'), gasto(10000, 'mercado', '2026-11-25')];
     expect(fazerCheckin(entrada(ana, { lancamentos, hoje: '2026-12-13' })).semanasNoPlano).toBe(1);
     expect(fazerCheckin(entrada(ana, { lancamentos: [], hoje: '2026-12-13' })).semanasNoPlano).toBe(0);
+  });
+
+  it('lista os gastos sem Categoria do último mês, de qualquer origem', () => {
+    const lancamentos = [
+      gasto(1200, 'outros', '2026-12-09', { loja: 'Banca', semCategoria: true }), gasto(900, 'outros', '2026-12-09', { loja: 'Presente' }),
+      gasto(700, 'outros', '2026-11-20', { loja: 'Antiga', semCategoria: true }), gasto(700, 'outros', '2026-10-20', { loja: 'Velha', semCategoria: true }),
+    ];
+    expect(fazerCheckin(entrada(ana, { lancamentos })).semCategoria.map((l) => l.loja)).toEqual(['Banca', 'Antiga']);
   });
 
   it('lista gastos do Apple Pay da semana que ficaram em Outros', () => {

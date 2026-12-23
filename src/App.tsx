@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { acompanharAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
+import { acompanharAtualizacao, mostraAvisoDeNovaVersao, procurarAtualizacao, type AtualizacaoDoCapi } from './atualizacaoDoCapi';
 import { criarCategoriaPropria, montarCategorias, type Categoria, type Grupo } from './dominio/categorias';
 import { apagarCategoriaPropria, gravarEscondidas, lerEscondidas, listarCategoriasProprias, salvarCategoriaPropria } from './repositorio/categorias';
 import { Categorias } from './telas/Categorias';
-import { CHAVE_MODO_DISCRETO, ProvedorDiscreto } from './telas/discreto';
-import { gravarAjuste, lerAjuste } from './repositorio/ajustes';
+import { ProvedorDiscreto } from './telas/discreto';
+import { CHAVE_MODO_DISCRETO, gravarAjuste, lerAjuste } from './repositorio/ajustes';
 import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
 import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import type { Lancamento } from './dominio/lancamento';
@@ -12,13 +12,20 @@ import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor'
 import { DIAS_DO_ESTORNO, periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
 import { gravarImportacao, listarLancamentosEntre } from './repositorio/importacao';
 import { lerUrlDeEntrada } from './leitor/url';
-import { buscarPendentesDoAtalho, lerCodigoDoAparelho, ouvirMudancasDoCodigo } from './leitor/pushDoAtalho';
+import { buscarPendentesDoAtalho, dispensarPerdidos, lerCodigoDoAparelho, ouvirMudancasDoCodigo, pagamentosPerdidos } from './leitor/pushDoAtalho';
 import type { PendenteDoAtalho } from './dominio/pendente';
-import { CHAVE_SALVAR_LOJAS_CONHECIDAS, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarLojasConhecidas, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
-import { apagarComSeguintes, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
+import { CHAVE_SALVAR_SOZINHO, descartarPendenteDoAtalho, desfazerSalvamentosAutomaticos, listarPendentesDoAtalho, salvarPendenteComoLancamento, type SalvamentoAutomatico } from './repositorio/pendentes';
+import { apagarComSeguintes, desfazerGastoSalvo, type GastoSalvo, listarLancamentos, listarLancamentosDesde, listarLancamentosDoMes, restaurarLancamentos, salvarLancamentoERegra } from './repositorio/lancamentos';
+import { chaveDaLoja } from './leitor/normalizar';
 import { AvisoDeDesfazer } from './componentes/AvisoDeDesfazer';
+import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
+import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
-import { calcular, type EntradaDoMotor } from './motor';
+import { calcular, informarFatura, type EntradaDoMotor } from './motor';
+import type { AjusteDaFatura, Conferencia, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from './dominio/limiteDaFatura';
+import { informarLimite } from './motor/semana';
+import { aceitarAjuste, diferencaDoBanco, semAjustesDaFatura, ultimaConferencia } from './motor/conferencia';
+import { Conferir } from './telas/Conferir';
 import { comprasParaLembrar, type Compra, type CompraEmEspera } from './motor/compra';
 import { PossoComprar } from './telas/PossoComprar';
 import { somarDias, somarMeses } from './motor/datas';
@@ -43,9 +50,10 @@ import { Cartoes } from './telas/Cartoes';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
 import { ciclosDosLancamentos } from './motor/previsao';
-import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, type CartoesDoUsuario, type DatasDoCartao } from './dominio/cartao';
+import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, incluirCartao, type CartoesDoUsuario, type DatasDoCartao, type RascunhoDoCartao } from './dominio/cartao';
 import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
-import { casarCartao } from './leitor/cartao';
+import { bancoPeloNome } from './leitor/cartao';
+import { cartaoDoPendente, salvarPagamentosQueChegaram } from './leitor/pagamentos';
 import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
@@ -57,6 +65,11 @@ import { Calendario } from './telas/Calendario';
 import { fecharMes, mesParaFechar } from './motor/fechamento';
 import { Fechamento } from './telas/Fechamento';
 import { fazerCheckin } from './motor/checkin';
+import { lojasFrequentes, type LojaFrequente } from './motor/lojas';
+import { LancarLoja } from './telas/LancarLoja';
+import { perguntarDoBanco, USO_VAZIO, type Uso } from './motor/uso';
+import { anotarAbertura, anotarConferencia, anotarRespostaDoBanco, apagarUso } from './repositorio/uso';
+import { MeuUso } from './telas/MeuUso';
 import { CheckIn } from './telas/CheckIn';
 import { DiaDoPagamento } from './telas/DiaDoPagamento';
 import { Lembretes } from './telas/Lembretes';
@@ -78,7 +91,7 @@ import { NovoGasto, type PreenchimentoDoGasto } from './telas/NovoGasto';
 import { centavosParaTexto, hoje, mesDe } from './telas/formato';
 import { navegar, rotaAtual, type Rota } from './telas/rotas';
 
-type Folha = { tipo: 'novo'; preenchimento?: PreenchimentoDoGasto } | { tipo: 'editar'; lancamento: Lancamento } | null;
+type Folha = { tipo: 'loja'; loja: LojaFrequente } | { tipo: 'novo'; preenchimento?: PreenchimentoDoGasto } | { tipo: 'editar'; lancamento: Lancamento } | null;
 
 /** Se o app abriu pela URL de entrada (ADR 0003), devolve o Novo gasto preenchido. */
 function folhaDaUrl(): Folha {
@@ -88,11 +101,6 @@ function folhaDaUrl(): Folha {
   // O valor vai na frente para o Leitor não confundir números do nome da Loja ("99 Food") com o valor.
   const texto = [entrada.valor !== null ? centavosParaTexto(entrada.valor) : '', entrada.loja].filter(Boolean).join(' ');
   return { tipo: 'novo', preenchimento: { texto, origem: entrada.origem } };
-}
-
-/** O cartão de um gasto do Atalho: o que casar com o nome mandado, ou o padrão. */
-function cartaoDoPendente(p: PendenteDoAtalho, c: CartoesDoUsuario): string | null {
-  return casarCartao(p.cartao, c.cartoes) ?? c.padrao;
 }
 
 export function App() {
@@ -110,6 +118,7 @@ export function App() {
     };
   }, []);
   const [atualizacao, setAtualizacao] = useState<AtualizacaoDoCapi | null>(null);
+  const [avisoDeVersaoDispensado, setAvisoDeVersaoDispensado] = useState(false);
   const podeRecarregar = useRef(false);
   useEffect(() => acompanharAtualizacao(setAtualizacao, () => podeRecarregar.current), []);
   const [rota, setRota] = useState<Rota>(() => (rotaAtual() === 'lancar' ? 'inicio' : rotaAtual()));
@@ -117,6 +126,7 @@ export function App() {
   const [regras, setRegras] = useState<RegrasDeEstabelecimento>({});
   const [salvarConhecidas, setSalvarConhecidas] = useState(true);
   const [folha, setFolha] = useState<Folha>(folhaDaUrl);
+  const [perdidos, setPerdidos] = useState(pagamentosPerdidos);
   const [pendentesDoAtalho, setPendentesDoAtalho] = useState<PendenteDoAtalho[]>([]);
   const pendenteAberto = folha ? undefined : pendentesDoAtalho[0];
   const folhaAberta: Folha = folha ?? (pendenteAberto ? {
@@ -202,6 +212,11 @@ export function App() {
   }
   const [ajustesDoPlano, setAjustesDoPlano] = useState<AjustesDoPlano>({ cortes: {} });
   useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
+  // O Limite da Fatura confirmado e as diferenças informadas entre o banco e o Capi.
+  const [limitesDaFatura, setLimitesDaFatura] = useState<LimiteDaFatura[]>([]);
+  const [conferencias, setConferencias] = useState<Conferencia[]>([]);
+  const [respostasDoEstouro, setRespostasDoEstouro] = useState<RespostasDoEstouro>({});
+  const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
   const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
   // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
   const [ultimaAbertura, setUltimaAbertura] = useState<string | undefined>();
@@ -216,11 +231,16 @@ export function App() {
   }, []);
 
   const recarregar = useCallback(async () => {
-    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push] = await Promise.all([
+    const [lista, r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas] = await Promise.all([
       listarLancamentosDoMes(mes), lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
-      lerAjuste<boolean>(CHAVE_SALVAR_LOJAS_CONHECIDAS),
+      lerAjuste<boolean>(CHAVE_SALVAR_SOZINHO),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
+      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<Conferencia[]>('conferencias'),
     ]);
+    setLimitesDaFatura(limites ?? []);
+    setAjustesDaFatura(ajustes ?? []);
+    setRespostasDoEstouro(estouros ?? {});
+    setConferencias(conferidas ?? []);
     setLancamentos(lista);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
@@ -251,7 +271,7 @@ export function App() {
   const relerPendentes = useCallback(async (salvarAutomaticamente = false) => {
     const leitura = ++leituraDaFila.current;
     const salvos = salvarAutomaticamente
-      ? await lerCartoes().then((c) => salvarLojasConhecidas(hoje(), (p) => cartaoDoPendente(p, c))).catch(() => [])
+      ? await salvarPagamentosQueChegaram(hoje()).catch(() => [])
       : [];
     const fila = await listarPendentesDoAtalho();
     if (leitura === leituraDaFila.current) setPendentesDoAtalho(fila);
@@ -281,17 +301,20 @@ export function App() {
     let ativo = true;
     const buscar = () => {
       if (document.visibilityState === 'hidden') return;
+      // O recibo pode ter gravado um gasto enquanto o Capi estava em segundo plano.
+      void recarregar();
       reler();
       const codigo = lerCodigoDoAparelho();
       if (!codigo || !navigator.onLine) return;
       const busca = buscarPendentesDoAtalho(codigo);
       if (busca === ultimaBusca) return;
       ultimaBusca = busca;
-      void busca.then(() => { if (ativo) reler(); })
+      void busca.then(() => { if (ativo) { reler(); setPerdidos(pagamentosPerdidos()); } })
         .catch(() => { /* A próxima abertura ou volta da rede tenta de novo. */ });
     };
     const aoTocarNaNotificacao = (evento: MessageEvent) => {
       if (evento.data?.tipo === 'buscar-pendentes-do-atalho') buscar();
+      if (evento.data?.tipo === 'gasto-salvo') void recarregar();
     };
     const pararDeOuvir = ouvirMudancasDoCodigo(buscar);
     window.addEventListener('focus', buscar);
@@ -308,7 +331,7 @@ export function App() {
       document.removeEventListener('visibilitychange', buscar);
       navigator.serviceWorker?.removeEventListener('message', aoTocarNaNotificacao);
     };
-  }, [relerPendentes]);
+  }, [relerPendentes, recarregar]);
 
   const [historicoDaFatura, setHistoricoDaFatura] = useState<Lancamento[] | 'erro' | null>(null);
   useEffect(() => {
@@ -337,8 +360,9 @@ export function App() {
     return {
       hoje: dataDeHoje, onboarding, fixos,
       categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, ajustesDoPlano,
+      limitesDaFatura, ajustesDaFatura, respostasDoEstouro,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura, respostasDoEstouro]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
@@ -354,11 +378,30 @@ export function App() {
     });
   }, [onboarding, saida, fixos, faturas, cartoes, recentes]);
 
+  // Meu uso: cada volta ao Capi é anotada só no aparelho.
+  const [uso, setUso] = useState<Uso>(USO_VAZIO);
+  const [primeiroGasto, setPrimeiroGasto] = useState<number | undefined>();
+  useEffect(() => {
+    const anotar = () => {
+      if (document.visibilityState === 'hidden') return;
+      void (async () => {
+        const criados = (await listarLancamentos()).map((l) => Date.parse(l.criadoEm)).filter(Number.isFinite);
+        setPrimeiroGasto(criados.length ? Math.min(...criados) : undefined);
+        setUso(await anotarAbertura(criados.length > 0));
+      })().catch(() => { /* A medida é opcional: o Capi segue sem ela. */ });
+    };
+    anotar();
+    document.addEventListener('visibilitychange', anotar);
+    return () => document.removeEventListener('visibilitychange', anotar);
+  }, []);
+
+  const frequentes = useMemo(() => lojasFrequentes(recentes, dataDeHoje), [recentes, dataDeHoje]);
+
   // Capi do dia: o Motor escolhe e a escolha fica fixa até o dia seguinte (no máximo uma mudança por dia).
   const [capiSalva, setCapiSalva] = useState<{ data: string; capi: CapiDoDia } | null | undefined>(undefined);
   useEffect(() => { void lerAjuste<{ data: string; capi: CapiDoDia }>('capi-do-dia').then((s) => setCapiSalva(s ?? null)); }, []);
   const capiCalculada = useMemo(
-    () => (saida ? capiDoDia({ hoje: hoje(), avisos: saida.avisos, aindaPodeGastar: saida.plano.aindaPodeGastar }) : null),
+    () => (saida ? capiDoDia({ hoje: hoje(), avisos: saida.avisos, restaNaSemana: saida.semana.resta }) : null),
     [saida],
   );
   useEffect(() => {
@@ -441,13 +484,43 @@ export function App() {
     nome: m.nome, atual: m.atual, progresso: m.progresso, data: m.dataNoRitmo ? mesCurto(m.dataNoRitmo) : undefined,
   }));
 
-  async function concluirOnboarding(respostas: RespostasDoOnboarding) {
+  async function concluirOnboarding(respostas: RespostasDoOnboarding, cartaoNovo?: RascunhoDoCartao & DatasDoCartao) {
     await gravarOnboarding(respostas);
+    if (cartaoNovo && cartoes.cartoes.length === 0) await criarCartao(cartaoNovo);
     const sincronizados = sincronizarFixosDoOnboarding(fixos, respostas, onboarding ? mes : mesDe(respostas.respondidoEm));
     await salvarFixos(sincronizados);
     setFixos(sincronizados);
     setOnboarding(respostas);
     navegar('diagnostico', true);
+  }
+
+  async function guardarAjustesDaFatura(novos: AjusteDaFatura[]) {
+    await gravarAjuste('ajustes-da-fatura', novos);
+    setAjustesDaFatura(novos);
+  }
+
+  async function registrarConferencia(cartaoId: string, diferenca: number) {
+    const novas = [...conferencias, { cartaoId, data: hoje() }].slice(-100);
+    await gravarAjuste('conferencias', novas);
+    setConferencias(novas);
+    setUso(await anotarConferencia(hoje(), diferenca));
+  }
+
+  async function acertarSemana(limite: number, valorNoBanco: number | null) {
+    if (entradaDoMotor && cartao && valorNoBanco !== null) {
+      const novos = informarFatura(entradaDoMotor, cartao.id, valorNoBanco, crypto.randomUUID());
+      await registrarConferencia(cartao.id, diferencaDoBanco(entradaDoMotor, cartao.id, valorNoBanco));
+      await guardarAjustesDaFatura(novos);
+    }
+    const limites = informarLimite(limitesDaFatura, limite, hoje());
+    await gravarAjuste('limites-da-fatura', limites);
+    setLimitesDaFatura(limites);
+  }
+
+  async function escolherEstouro(fechamento: string, resposta: RespostaDoEstouro) {
+    const novas = { ...respostasDoEstouro, [fechamento]: resposta };
+    await gravarAjuste('respostas-do-estouro', novas);
+    setRespostasDoEstouro(novas);
   }
 
   async function criarCategoria(nome: string, grupo: Grupo): Promise<string> {
@@ -462,6 +535,13 @@ export function App() {
     const novos: CartoesDoUsuario = cartao
       ? { ...cartoes, cartoes: cartoes.cartoes.map((c) => (c.id === cartao.id ? { ...c, ...datas } : c)) }
       : { cartoes: [...cartoes.cartoes, cartaoPrincipal(datas)], padrao: ID_DO_CARTAO_PRINCIPAL };
+    setCartoes(novos);
+    await salvarCartoes(novos);
+  }
+
+  /** Cartão cadastrado no passo guiado (Fatura vazia ou Onboarding). O primeiro vira o padrão. */
+  async function criarCartao(rascunho: RascunhoDoCartao & DatasDoCartao) {
+    const novos = incluirCartao(rascunho, bancoPeloNome(rascunho.nome), cartoes, () => crypto.randomUUID());
     setCartoes(novos);
     await salvarCartoes(novos);
   }
@@ -490,21 +570,43 @@ export function App() {
     const noCartao = (l: Lancamento): Lancamento => (cartaoId && !l.cartaoId ? { ...l, cartaoId } : l);
     const lancamento = noCartao(gasto);
     const demais = outrasParcelas.map(noCartao);
+    const loja = chaveDaLoja(lancamento.loja);
+    const novo = !folha || folha.tipo !== 'editar';
+    const salvo: GastoSalvo = {
+      lancamentos: [lancamento, ...demais],
+      regraAnterior: loja && Object.hasOwn(regras, loja) ? regras[loja] : undefined,
+      ...(pendenteAberto ? { pendente: pendenteAberto } : {}),
+    };
     if (pendenteAberto) {
       await salvarPendenteComoLancamento(pendenteAberto.id, lancamento, demais);
       await relerPendentes();
     } else {
       await salvarLancamentoERegra(lancamento, demais);
     }
+    // Fica na tela de onde veio; o aviso confirma e deixa desfazer.
+    if (novo) setGastoSalvo((atual) => ({ salvo, chave: (atual?.chave ?? 0) + 1 }));
     setFolha(null);
     await recarregar();
   }
+
+  const [gastoSalvo, setGastoSalvo] = useState<{ salvo: GastoSalvo; chave: number } | null>(null);
+  async function desfazerGasto() {
+    if (!gastoSalvo) return;
+    setGastoSalvo(null);
+    await desfazerGastoSalvo(gastoSalvo.salvo);
+    if (gastoSalvo.salvo.pendente) await relerPendentes();
+    await recarregar();
+  }
+  const expirarGastoSalvo = useCallback(() => setGastoSalvo(null), []);
 
   // Desfazer: guarda o que acabou de apagar por 5 segundos.
   const [apagados, setApagados] = useState<{ lista: Lancamento[]; chave: number } | null>(null);
   async function apagar(id: string) {
     const lista = await apagarComSeguintes(id);
-    if (lista.length > 0) setApagados((atual) => ({ lista, chave: (atual?.chave ?? 0) + 1 }));
+    if (lista.length > 0) {
+      setGastoSalvo(null);
+      setApagados((atual) => ({ lista, chave: (atual?.chave ?? 0) + 1 }));
+    }
     setFolha(null);
     await recarregar();
   }
@@ -538,10 +640,10 @@ export function App() {
   return (
     <ProvedorDiscreto ligado={discreto !== false}>
       {rota === 'ajustes' && (
-        <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} quantidadeDeFixos={fixos.length}
+        <Ajustes discreto={discreto === true} onAlternarDiscreto={alternarDiscreto} aparencia={aparencia} onMudarAparencia={mudarAparencia} podeInstalar={precisaDeInstalacao} atualizacao={atualizacao} onProcurarAtualizacao={procurarAtualizacao} quantidadeDeFixos={fixos.length}
           salvarConhecidas={salvarConhecidas} onMudarSalvarConhecidas={(ligado) => {
             setSalvarConhecidas(ligado);
-            void gravarAjuste(CHAVE_SALVAR_LOJAS_CONHECIDAS, ligado).catch(() => {
+            void gravarAjuste(CHAVE_SALVAR_SOZINHO, ligado).catch(() => {
               setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
             });
           }}
@@ -611,7 +713,7 @@ export function App() {
       {rota === 'fatura' && (
         <TelaFatura previsao={saida?.previsao ?? null} previsoes={saida?.previsoes ?? []} cartoes={cartoes} selecionado={cartaoNaFatura} onSelecionar={setCartaoNaFatura}
           evolucao={saida?.evolucao ?? null} categorias={todas}
-          onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} />
+          onSalvarCartao={(datas) => void salvarDatasDoPadrao(datas)} onCriarCartao={(r) => void criarCartao(r)} />
       )}
       {rota === 'importar-fatura' && (
         <ImportarFatura idsImportados={faturas.map((f) => f.id)} categorias={visiveis} cartoes={cartoes}
@@ -629,6 +731,7 @@ export function App() {
           onConfirmar={async ({ fatura, lancamentos: aGravar, regras: novasRegras }, cartaoNovo) => {
             if (cartaoNovo) await salvarCartoes({ cartoes: [...cartoes.cartoes, cartaoNovo], padrao: cartoes.padrao ?? cartaoNovo.id });
             await gravarImportacao(fatura, aGravar, novasRegras);
+            if (fatura.cartaoId) await gravarAjuste('ajustes-da-fatura', semAjustesDaFatura(ajustesDaFatura, fatura.cartaoId, periodoDaFatura(fatura.fechamento)));
             await recarregar();
           }} />
       )}
@@ -638,6 +741,12 @@ export function App() {
             : !cartao && onboarding !== null ? 'Configure as datas do cartão na Fatura.' : 'Carregando lançamentos…'}
           onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
+      {rota === 'conferir' && entradaDoMotor && (
+        <Conferir entrada={entradaDoMotor} cartoes={cartoes} ajustes={ajustesDaFatura} onConferir={registrarConferencia} onLancar={() => setFolha({ tipo: 'novo' })}
+          onAceitar={(cartaoId, valor) => guardarAjustesDaFatura(aceitarAjuste(entradaDoMotor, cartaoId, valor, crypto.randomUUID()))}
+          onDesfazer={(id) => guardarAjustesDaFatura(ajustesDaFatura.filter((a) => a.id !== id))} />
+      )}
+      {rota === 'meu-uso' && <MeuUso uso={uso} primeiroGasto={primeiroGasto} onApagar={async () => { await apagarUso(); setUso(USO_VAZIO); }} />}
       {rota === 'cartoes' && (
         <Cartoes cartoes={cartoes}
           onSalvar={(c) => { setCartoes(c); void salvarCartoes(c).then(recarregar); }}
@@ -651,37 +760,48 @@ export function App() {
       )}
       {rota === 'onboarding' && onboarding !== null && (
         <Onboarding inicial={onboarding} categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          onConcluir={(r) => void concluirOnboarding(r)} onSair={() => navegar(onboarding ? 'ajustes' : 'inicio')} />
+          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar(onboarding ? 'ajustes' : 'inicio')} />
       )}
       {rota === 'diagnostico' && saida && (
         <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => navegar('inicio')} onContinuar={() => navegar('inicio')} />
       )}
       {rota === 'diagnostico' && onboarding === undefined && (
         <Onboarding categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          onConcluir={(r) => void concluirOnboarding(r)} onSair={() => navegar('inicio')} />
+          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
+      {rota === 'nao-encontrada' && <NaoEncontrada />}
       {rota === 'categorias' && (
         <Categorias todas={todas} escondidas={escondidas} onAlternarEscondida={alternarEscondida}
           onCriar={(nome, grupo) => void criarCategoria(nome, grupo)} onRenomear={renomearCategoria} onApagar={apagarCategoria} />
       )}
       {(rota === 'inicio' || rota === 'lancar') && (
         <Inicio mes={mes} lancamentos={lancamentos} categorias={todas} onAlternarDiscreto={alternarDiscreto}
-          atualizacao={folhaAberta ? null : atualizacao}
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
-          gastoHoje={saida?.gastoHoje ?? null} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
+          semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} perguntarDoBanco={perguntarDoBanco(uso, dataDeHoje)} onResponderDoBanco={async (r) => setUso(await anotarRespostaDoBanco(dataDeHoje, r))} lojas={frequentes} onLancarLoja={(loja) => setFolha({ tipo: 'loja', loja })} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
+          conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
       {ehAba(rota) && <BarraDeBaixo ativa={rota} onLancar={() => setFolha({ tipo: 'novo' })} />}
       {salvamentos && !folhaAberta && <AvisoDeDesfazer chave={salvamentos.chave}
         mensagem={salvamentos.itens.length === 1
-          ? `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
+          ? salvamentos.itens[0]?.lancamento.semCategoria ? 'Gasto salvo, sem Categoria' : `Salvo em ${todas.find((c) => c.id === salvamentos.itens[0]?.lancamento.categoriaId)?.nome ?? 'Outros'}`
           : `${salvamentos.itens.length} lançamentos salvos`}
         onDesfazer={() => void desfazerSalvamentos()} onExpirar={expirarSalvamentos} />}
-      {apagados && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
-      {folhaAberta && (
+      {gastoSalvo && !salvamentos && !folhaAberta && <AvisoDeDesfazer chave={gastoSalvo.chave} mensagem="Gasto salvo"
+        onDesfazer={() => void desfazerGasto()} onExpirar={expirarGastoSalvo} />}
+      {apagados && !salvamentos && !gastoSalvo && !folhaAberta && <AvisoDeDesfazer chave={apagados.chave} onDesfazer={() => void desfazerApagar()} onExpirar={expirarDesfazer} />}
+      {atualizacao && mostraAvisoDeNovaVersao({ atualizacao, folhaAberta: Boolean(folhaAberta), outroAvisoNaTela: Boolean(salvamentos || gastoSalvo || apagados), dispensado: avisoDeVersaoDispensado }) && (
+        <AvisoDeNovaVersao atualizacao={atualizacao} onDispensar={() => setAvisoDeVersaoDispensado(true)} />
+      )}
+      {folhaAberta?.tipo === 'loja' && (
+        <LancarLoja loja={folhaAberta.loja} semana={saida?.semana ?? null} onSalvar={(l) => salvar(l)} onFechar={fechar}
+          nomeDaCategoria={folhaAberta.loja.categoriaId ? todas.find((c) => c.id === folhaAberta.loja.categoriaId)?.nome ?? 'Outros' : 'Categoria depois'}
+          onMaisOpcoes={() => setFolha({ tipo: 'novo', preenchimento: { texto: `${folhaAberta.loja.loja} `, origem: 'manual' } })} />
+      )}
+      {folhaAberta && folhaAberta.tipo !== 'loja' && (
         <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}
           cartaoInicial={folhaAberta.tipo === 'editar' ? cartaoDe(folhaAberta.lancamento.cartaoId, cartoes)

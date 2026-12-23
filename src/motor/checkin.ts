@@ -3,6 +3,7 @@ import { diferencaEmDias, somarDias } from './datas';
 import type { Centavos } from './dinheiro';
 import { calcular, type EntradaDoMotor } from './index';
 import type { EstadoDoTeto } from './plano';
+import type { ValorDaSemana } from './semana';
 
 export interface CategoriaNoCheckin {
   categoriaId: string;
@@ -19,17 +20,18 @@ export interface Checkin {
   diasAteDomingo: number;
   /** Fim da semana (domingo), AAAA-MM-DD. */
   domingo: string;
-  aindaPodeGastar: Centavos;
-  porDia: Centavos;
+  /** O mesmo número do Início. */
+  semana: ValorDaSemana;
   livrePorCategoria: CategoriaNoCheckin[];
   /** Semanas seguidas dentro do Plano, contando só semanas com Lançamentos. */
   semanasNoPlano: number;
-  /** Gastos do Apple Pay dos últimos 7 dias que ficaram em Outros, para confirmar. */
+  /** Gastos do último mês sem Categoria e os do Apple Pay da semana que ficaram em Outros. */
   semCategoria: Lancamento[];
 }
 
 const DIAS_DO_MES_NA_SEMANA = 30;
 const SEMANAS_MAXIMAS = 52;
+const DIAS_PARA_ESCOLHER = 31;
 
 const diaDaSemana = (data: string) => new Date(`${data}T12:00:00Z`).getUTCDay();
 
@@ -56,7 +58,7 @@ function semanasSeguidas(hoje: string, lancamentos: readonly Lancamento[], limit
 
 /** O Check-in de domingo: quanto ainda pode gastar até domingo por Categoria e a sequência de semanas. */
 export function fazerCheckin(e: EntradaDoMotor): Checkin {
-  const { plano } = calcular(e);
+  const { plano, semana } = calcular(e);
   const diasAteDomingo = (7 - diaDaSemana(e.hoje)) % 7;
   const domingo = somarDias(e.hoje, diasAteDomingo);
   const diasRestantesNoMes = Math.max(1, plano.diasRestantes);
@@ -67,10 +69,13 @@ export function fazerCheckin(e: EntradaDoMotor): Checkin {
     return { categoriaId: t.categoriaId, restante, livreAteDomingo: Math.min(restante, parte), uso: t.uso, estado: t.estado };
   }).sort((a, b) => b.uso - a.uso);
 
-  const semCategoria = e.lancamentos.filter((l) => l.origem === 'applepay' && l.categoriaId === 'outros' && diferencaEmDias(l.data, e.hoje) >= 0 && diferencaEmDias(l.data, e.hoje) < 7);
+  const semCategoria = e.lancamentos.filter((l) => {
+    const dias = diferencaEmDias(l.data, e.hoje);
+    return dias >= 0 && (l.semCategoria ? dias <= DIAS_PARA_ESCOLHER : l.origem === 'applepay' && l.categoriaId === 'outros' && dias < 7);
+  });
 
   return {
-    diasAteDomingo, domingo, aindaPodeGastar: plano.aindaPodeGastar, porDia: plano.porDia,
+    diasAteDomingo, domingo, semana,
     livrePorCategoria, semanasNoPlano: semanasSeguidas(e.hoje, e.lancamentos, plano.limiteDoMes), semCategoria,
   };
 }

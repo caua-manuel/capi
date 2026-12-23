@@ -23,7 +23,7 @@ export default defineConfig({
       manifest: {
         name: 'Capi: finanças de bolso',
         short_name: 'Capi',
-        description: 'Finanças de bolso, com os dados só no seu aparelho.',
+        description: 'Finanças de bolso, com o seu Plano só no seu aparelho.',
         lang: 'pt-BR',
         display: 'standalone',
         orientation: 'portrait',

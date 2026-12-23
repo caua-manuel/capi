@@ -10,6 +10,8 @@ const ROTAS = new Map([
   ['/pendentes/entrega', 'GET'], ['/pendentes/confirmar', 'POST'],
   ['/avisos/agendar', 'POST'],
 ]);
+/** Sem sinal, a Apple guarda a notificação do pagamento pelo mesmo prazo do Pendente: 48 horas, em segundos. */
+const VALIDADE_DO_PAGAMENTO = 48 * 60 * 60;
 const CODIGO_INVALIDO = 'Código inválido. Gere um novo no Capi';
 
 export default {
@@ -96,11 +98,17 @@ export default {
       const hash = await hashDoCodigo(codigo);
       const coordenacao = env.COORDENACAO.getByName(hash);
       const resultado = await coordenacao.operar(hash, acao);
-      if (resultado.status === 200) return Response.json(resultado.pendentes, { headers });
+      if (resultado.status === 200) {
+        headers.set('X-Capi-Expirados', String(resultado.expirados));
+        headers.set('Access-Control-Expose-Headers', 'X-Capi-Expirados');
+        return Response.json(resultado.pendentes, { headers });
+      }
       if (resultado.status === 202 && acao.tipo === 'pagamento') {
-        const { valor, loja } = acao.pagamento;
-        const texto = `R$ ${centavosParaTexto(valor, true)} · ${loja} — toque para categorizar`;
-        ctx.waitUntil(enviarPush(env, resultado.inscricao, { id: resultado.id, texto }).catch(() => {}));
+        const { valor, loja, cartao } = acao.pagamento;
+        // O texto pronto só aparece se o aparelho não conseguir calcular o recibo (ADR 0005).
+        const texto = `${loja}, R$ ${centavosParaTexto(valor, true)}. Toque para ver sua semana.`;
+        const pagamento = { valor: centavosParaTexto(valor), loja, ...(cartao ? { cartao } : {}), em: Date.now() };
+        ctx.waitUntil(enviarPush(env, resultado.inscricao, { id: resultado.id, texto, pagamento }, VALIDADE_DO_PAGAMENTO).catch(() => {}));
         return responder(202, 'Enviado ao Capi');
       }
       if (resultado.status === 401 && acao.tipo === 'pagamento') return responder(401, CODIGO_INVALIDO);

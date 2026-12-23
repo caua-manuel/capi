@@ -1,5 +1,5 @@
 import type { LinhaDeFatura } from '../dominio/fatura';
-import type { Lancamento } from '../dominio/lancamento';
+import { comCategoria, type Lancamento } from '../dominio/lancamento';
 import { diferencaEmDias } from '../motor/datas';
 import type { OcorrenciaDeFixo } from '../motor/fixos';
 import { chaveDaLoja } from '../motor/recorrentes';
@@ -79,7 +79,8 @@ export function conciliar(e: EntradaDaConciliacao): ResultadoDaConciliacao {
       if (par) {
         lancamentosUsados.add(par.id);
         r.pares.push({ linhaId: linha.id, lancamentoId: par.id });
-        r.atualizados.push({ ...par, data: linha.data, valor: linha.valor, idDaLinha: linha.id, ...(linha.parcela ? { parcela: linha.parcela } : {}) });
+        const sugeridaAoPar = par.semCategoria ? (linha.categoriaId ?? e.sugerirCategoria(linha.loja)) : null;
+        r.atualizados.push({ ...(sugeridaAoPar ? comCategoria(par, sugeridaAoPar) : par), data: linha.data, valor: linha.valor, idDaLinha: linha.id, ...(linha.parcela ? { parcela: linha.parcela } : {}) });
         continue;
       }
       const duvida = candidatos[0];

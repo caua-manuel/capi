@@ -1,10 +1,15 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Categoria } from '../dominio/categorias';
 import type { Lancamento } from '../dominio/lancamento';
 import { Icone, type NomeDoIcone } from '../componentes/Icone';
 import type { Centavos } from '../motor/dinheiro';
 import type { Plano } from '../motor/plano';
-import type { GastoAteOSalario } from '../motor/salario';
+import type { LojaFrequente } from '../motor/lojas';
+import type { RespostaDoBanco } from '../motor/uso';
+import { RESPOSTAS_DO_BANCO } from './MeuUso';
+import type { ValorDaSemana } from '../motor/semana';
+import type { RespostaDoEstouro } from '../dominio/limiteDaFatura';
+import { AcertarSemana, CartaoDaSemana, PerguntaDoEstouro } from './CartaoDaSemana';
 import type { PrevisaoDeFatura } from '../motor/previsao';
 import type { Aviso } from '../motor/avisos';
 import type { CompraEmEspera } from '../motor/compra';
@@ -12,7 +17,6 @@ import { ListaDeAvisos } from '../componentes/Avisos';
 import { Valor, useModoDiscreto } from './discreto';
 import { hoje, nomeDaLoja, nomeDoMes, rotuloDaData, saudacao, semanaDoMes } from './formato';
 import type { CapiDoDia } from '../motor/capiDoDia';
-import type { AtualizacaoDoCapi } from '../atualizacaoDoCapi';
 
 interface Props {
   mes: string;
@@ -22,13 +26,29 @@ interface Props {
   onEditar: (lancamento: Lancamento) => void;
   onLancar: () => void;
   onAlternarDiscreto: () => void;
-  atualizacao: AtualizacaoDoCapi | null;
   /** Ainda não respondeu o Onboarding. */
   semPlano: boolean;
   onMontarPlano: () => void;
   /** Plano do Motor, quando o Onboarding já foi respondido. */
   plano: Plano | null;
-  gastoHoje: GastoAteOSalario | null;
+  /** O número principal. Nulo antes do Onboarding. */
+  semana: ValorDaSemana | null;
+  nomeDoCartao?: string;
+  /** Grava o Limite e, quando informado, o valor da Fatura aberta no banco. */
+  onAcertarSemana: (limite: Centavos, valorNoBanco: Centavos | null) => Promise<void>;
+  /** Pergunta do domingo, uma vez por semana (Meu uso). */
+  perguntarDoBanco: boolean;
+  onResponderDoBanco: (resposta: RespostaDoBanco) => Promise<void>;
+  /** Até três Lojas para lançar com um toque e o valor. */
+  lojas: readonly LojaFrequente[];
+  onLancarLoja: (loja: LojaFrequente) => void;
+  /** Pagamentos do Apple Pay que expiraram na ponte e a pessoa ainda não viu. */
+  pagamentosPerdidos: number;
+  onDispensarPerdidos: () => void;
+  /** Dia da última conferência com o banco no Cartão padrão. */
+  conferidoEm: string | null;
+  onConferir: () => void;
+  onEscolherEstouro: (fechamento: string, resposta: RespostaDoEstouro) => Promise<void>;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
   onMetas: () => void;
@@ -90,28 +110,6 @@ function ArteDoCartao() {
   );
 }
 
-function CalculoDeHoje({ gasto }: { gasto: GastoAteOSalario }) {
-  const dia = gasto.proximoSalario;
-  return (
-    <details className={gasto.porDia >= 1_000_000 ? 'cartao-destaque hero hero-longo hero-calculo' : 'cartao-destaque hero hero-calculo'}>
-      <summary>
-        <ArteDoCartao />
-        <span className="sub">Quanto posso gastar hoje</span>
-        <span className="num numero-hero"><Valor centavos={gasto.porDia} /></span>
-        <span className="sub">{gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'} até o salário de {dia.slice(8, 10)}/{dia.slice(5, 7)}</span>
-        <span className="hero-chips"><span>Ver cálculo</span></span>
-      </summary>
-      <dl className="conta-do-dia">
-        <div><dt>Renda do mês</dt><dd className="num"><Valor centavos={gasto.renda} /></dd></div>
-        <div><dt>Menos Fixos</dt><dd className="num"><Valor centavos={gasto.fixos} /></dd></div>
-        <div><dt>Menos Aportes das Metas</dt><dd className="num"><Valor centavos={gasto.aportes} /></dd></div>
-        <div><dt>Menos o que já foi gasto</dt><dd className="num"><Valor centavos={gasto.jaGasto} /></dd></div>
-        <div><dt>Disponível para dividir por {gasto.dias} {gasto.dias === 1 ? 'dia' : 'dias'}</dt><dd className="num"><Valor centavos={gasto.restante} /></dd></div>
-      </dl>
-    </details>
-  );
-}
-
 function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; rotulo: ReactNode; azul?: boolean; onClick?: () => void; aria: string }) {
   return (
     <button type="button" className="atalho" disabled={!onClick} onClick={onClick} aria-label={onClick ? aria : `${aria} (em breve)`}>
@@ -121,8 +119,10 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, atualizacao, semPlano, onMontarPlano, plano, gastoHoje, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, perguntarDoBanco, onResponderDoBanco, lojas, onLancarLoja, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
+  const [acertando, setAcertando] = useState(false);
+  const [revendoEstouro, setRevendoEstouro] = useState(false);
   const total = lancamentos.reduce((soma, l) => soma + l.valor, 0);
   const nomeDaCategoria = (id: string) => categorias.find((c) => c.id === id)?.nome ?? 'Outros';
   const base = import.meta.env.BASE_URL;
@@ -157,14 +157,6 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </div>
       </header>
 
-      {atualizacao && (
-        <button type="button" className="cartao botao-atualizar-capi" onClick={atualizacao.aplicar}
-          disabled={atualizacao.aplicando} aria-busy={atualizacao.aplicando}>
-          <Icone nome="repetir" tamanho={18} />
-          <span role="status">{atualizacao.aplicando ? 'Atualizando…' : 'Atualizar Capi'}</span>
-        </button>
-      )}
-
       <div className="saudacao">
         <div className="saudacao-texto">
           <div className="texto-2">{saudacao()},</div>
@@ -176,18 +168,29 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </button>
       </div>
 
-      {gastoHoje ? <CalculoDeHoje gasto={gastoHoje} /> : plano ? (
-        <section className={Math.abs(plano.aindaPodeGastar) >= 1_000_000 ? 'cartao-destaque hero hero-longo' : 'cartao-destaque hero'} aria-label="Quanto ainda pode gastar">
-          <ArteDoCartao />
-          <div className="sub">Ainda pode gastar</div>
-          <div className="num numero-hero"><Valor centavos={plano.aindaPodeGastar} semCentavos /></div>
-          <div className="sub" style={{ marginTop: 2 }}>de <span className="num"><Valor centavos={plano.limiteDoMes} semCentavos /></span> em {nomeDoMesAtual}</div>
-          <div className="hero-chips">
-            <span className="num claro"><Valor centavos={plano.porDia} semCentavos />/dia</span>
-            <span>{plano.diasRestantes === 1 ? 'último dia' : `${plano.diasRestantes} dias`}</span>
-          </div>
-          <button type="button" className="link hero-dia-do-salario" onClick={onMontarPlano}>Informar dia do salário</button>
-        </section>
+      {semana ? (
+        <>
+          <CartaoDaSemana semana={semana} onAcertar={() => setAcertando(true)} onReverEstouro={() => setRevendoEstouro(true)} />
+          {lojas.length > 0 && !acertando && (
+            <div className="lojas-frequentes" role="group" aria-label="Lançar em uma Loja frequente">
+              {lojas.map((l) => <button key={l.loja} type="button" onClick={() => onLancarLoja(l)}>{l.loja}</button>)}
+            </div>
+          )}
+          {semana.limiteConfirmado && semana.ciclo.doCartao && !acertando && (
+            <button type="button" className="linha-conferir" onClick={onConferir}>
+              <Icone nome="check" tamanho={18} />
+              <span className="titulo">Conferir com o banco</span>
+              <span className="rotulo">{conferidoEm ? `Última: ${rotuloDaData(conferidoEm)}` : 'Ainda não conferi'}</span>
+            </button>
+          )}
+          {semana.estouro && (revendoEstouro || !semana.estouro.resposta) && (
+            <PerguntaDoEstouro estouro={semana.estouro} onEscolher={async (r) => { await onEscolherEstouro(semana.estouro!.fechamento, r); setRevendoEstouro(false); }} />
+          )}
+          {(acertando || !semana.limiteConfirmado) && (
+            <AcertarSemana semana={semana} nomeDoCartao={nomeDoCartao} onFechar={acertando ? () => setAcertando(false) : undefined}
+              onSalvar={async (limite, valorNoBanco) => { await onAcertarSemana(limite, valorNoBanco); setAcertando(false); }} />
+          )}
+        </>
       ) : (
         <section className="cartao-destaque hero">
           <ArteDoCartao />
@@ -196,6 +199,25 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
           <div className="sub" style={{ marginTop: 2 }}>
             {lancamentos.length === 1 ? '1 lançamento' : `${lancamentos.length} lançamentos`}
           </div>
+        </section>
+      )}
+
+      {perguntarDoBanco && semana && (
+        <section className="cartao" aria-label="Pergunta da semana">
+          <h2 className="titulo">Nesta semana, olhou aqui antes do banco?</h2>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+            {RESPOSTAS_DO_BANCO.map(([id, nome]) => <button key={id} type="button" className="chip" onClick={() => void onResponderDoBanco(id)}>{nome}</button>)}
+          </div>
+        </section>
+      )}
+
+      {pagamentosPerdidos > 0 && (
+        <section className="aviso aviso-com-acoes" role="status" style={{ margin: '12px 16px 0' }}>
+          <span className="aviso-texto"><b>{pagamentosPerdidos === 1 ? '1 pagamento não chegou a tempo.' : `${pagamentosPerdidos} pagamentos não chegaram a tempo.`}</b> A ponte guarda por 48 horas. Confira com o banco para achar o que falta.</span>
+          <span className="acoes-do-aviso">
+            <button type="button" className="link" onClick={onDispensarPerdidos}>Já vi</button>
+            <button type="button" className="link" onClick={() => { onDispensarPerdidos(); onConferir(); }}>Conferir</button>
+          </span>
         </section>
       )}
 
@@ -238,11 +260,11 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
         </button>
       )}
       {plano && !previsao && (
-        <section className="bloco-fatura" aria-label="Previsão de fatura">
-          <div className="fatura-topo"><span>Fatura prevista</span></div>
-          <p className="fatura-vazia" style={{ margin: '6px 0 0' }}>Com o dia de fechamento do cartão eu separo o que entra nesta fatura.</p>
-          <button type="button" className="chip-pequeno" onClick={onFatura}>informar datas do cartão</button>
-        </section>
+        <button type="button" className="bloco-fatura" onClick={onFatura} aria-label="Cadastrar o cartão para prever a fatura">
+          <span className="fatura-topo"><span>Fatura prevista</span></span>
+          <span className="fatura-vazia" style={{ display: 'block', margin: '6px 0 0' }}>Com o dia de fechamento do cartão eu separo o que entra nesta fatura.</span>
+          <span className="chip-pequeno" style={{ display: 'inline-flex', alignItems: 'center' }}>Cadastrar meu cartão</span>
+        </button>
       )}
 
       {plano && (
@@ -326,7 +348,7 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
                 <button type="button" className="item-lancamento" onClick={() => onEditar(l)}>
                   <span className="item-texto">
                     <span className="item-loja">{nomeDaLoja(l.loja)}</span>
-                    <span className="rotulo">{nomeDaCategoria(l.categoriaId)} · {rotuloDaData(l.data)}</span>
+                    <span className="rotulo">{l.semCategoria ? <span className="escolher-categoria">Escolher Categoria</span> : nomeDaCategoria(l.categoriaId)} · {rotuloDaData(l.data)}</span>
                   </span>
                   <span className="num item-valor"><Valor centavos={l.valor} /></span>
                 </button>

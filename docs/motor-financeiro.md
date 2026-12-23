@@ -184,6 +184,29 @@ Cada dica tem gatilho (quando aparece) e valor estimado de economia, para o usu�
 
 Tom das dicas: diretas, com número e sem culpa. Ex.: "Delivery levou R$ 840 em novembro. Com o teto de R$ 400, sua viagem chega 2 meses antes."
 
+## Valor da semana
+
+O número principal do Capi (ADR 0004). Código: `src/motor/semana.ts`.
+
+```
+Limite da Fatura = renda − Fixos fora do cartão − parcelas de Dívidas − Anuais ÷ 12 − guardar
+Para gastar      = Limite − Parcelas (2ª em diante), Recorrentes e Fixos no cartão do ciclo
+Valor da semana  = dias da semana × menor(Para gastar ÷ dias do ciclo, o que sobra no começo da semana ÷ dias que faltam)
+Resta            = Valor da semana − gastos desta semana (cartão, Pix e débito)
+Folga            = o que sobra além do ritmo do ciclo
+```
+
+- O ciclo é o da Fatura do Cartão padrão. O dia 1º do mês não muda nada.
+- Recorrente ou Fixo no cartão já cobrado continua como compromisso e não desce da semana.
+- Fixo fora do cartão lançado como gasto (mesmo valor, até 3 dias e nome parecido) não desce da semana, porque já saiu do Limite.
+- O valor que o banco mostra na Fatura aberta corrige o que já foi gasto antes desta semana.
+- Fatura fechada acima do Limite: o excesso sai do Limite do ciclo seguinte ou do que ia guardar, conforme a escolha. Limite de R$ 2.720 e gasto de R$ 3.500 deixam R$ 1.940 no ciclo seguinte.
+- Exemplo: Limite de R$ 2.720 em um ciclo de 30 dias dá R$ 634 por semana de 7 dias.
+
+## Tetos: quantos meses o histórico cobre
+
+O Teto parte da média mensal dos últimos 3 meses com gastos. Quando os dados começam na segunda metade do primeiro mês, como em uma Fatura de 29/10 a 28/11, esse mês conta só a parte coberta. O total nunca é dividido por menos de um mês.
+
 ## Hábitos, avisos e retenção
 
 O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um número e uma ação.
@@ -203,7 +226,7 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 | --- | --- | --- |
 | Teto em 80% | Categoria chega a 80% do teto antes do dia 20 | "Comida fora: R$ 320 de R$ 400. Faltam 12 dias." |
 | Teto estourado | Passou de 100% | "Passou R$ 56 em compras. Ajustar de outra categoria?" |
-| Ritmo diário | Gasto do mês acima da linha ideal | "Para fechar no plano: até R$ 25/dia nesta semana." |
+| Ritmo da semana | Gasto da semana acima do ritmo dos dias | "A semana vai rápido: restam R$ 120, cerca de R$ 30 por dia." |
 | Assinatura chegando | 2 dias antes da cobrança prevista | "Amanhã: Prime R$ 34,90. Ainda usa?" |
 | Gasto anual chegando | 30 dias antes | "IPVA em janeiro: R$ 1.200. Caixinha tem R$ 800." |
 | Meta perto | 90% da meta ou marco (25%, 50%, 75%) | "Reserva em 75%. Faltam R$ 3.300." |
@@ -218,7 +241,7 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 - Revisão de assinaturas a cada 3 meses, com lista e custo anual.
 - Recomeço sem culpa: mês estourado não zera nada; o app mostra o impacto na data e propõe o próximo mês.
 
-**Home minimalista (3 blocos)**: quanto ainda pode gastar este mês (e por dia); metas com barra e data; botão de lançar gasto.
+**Home minimalista (3 blocos)**: quanto ainda pode gastar nesta semana (e por dia); metas com barra e data; botão de lançar gasto.
 
 ## Análise de gastos
 
