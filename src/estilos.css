@@ -95,14 +95,16 @@ a { color: var(--bl); text-decoration: none; }
 /* Telas de detalhe: cabeçalho marinho e folha arredondada por cima */
 .tela-detalhe { padding-top: 0; }
 .cabecalho {
-  min-height: 250px; padding: calc(env(safe-area-inset-top) + 12px) 22px 52px; color: #FFFFFF;
+  padding: calc(env(safe-area-inset-top) + 8px) 22px 46px; color: #FFFFFF;
   background: linear-gradient(160deg, var(--hero1), var(--hero2));
 }
 .botao-voltar {
   width: 44px; height: 44px; margin-left: -10px; border: none; border-radius: 22px; background: rgba(255, 255, 255, .12);
   color: #FFFFFF; display: flex; align-items: center; justify-content: center;
 }
-.cabecalho-linha { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.cabecalho-linha { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.cabecalho-linha .titulo-grande { font-size: 24px; }
+.cabecalho-linha > .capi { height: 88px !important; margin-bottom: -12px; }
 .folha-conteudo {
   position: relative; margin-top: -30px; min-height: 60dvh; padding: 22px 16px 0; border-radius: 30px 30px 0 0; background: var(--bg);
 }
@@ -441,7 +443,7 @@ a { color: var(--bl); text-decoration: none; }
 
 /* Lojas frequentes e a folha com teclado próprio */
 .lojas-frequentes { margin: 12px 16px 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.lojas-frequentes button { min-height: 52px; padding: 0 10px; border: none; border-radius: 22px; background: var(--sf); color: var(--tx); box-shadow: var(--sh); font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lojas-frequentes button { min-height: 52px; padding: 0 10px; border: none; border-radius: 22px; background: var(--sf); color: var(--tx); box-shadow: var(--sh); font-weight: 600; font-size: 14px; line-height: 1.2; overflow: hidden; overflow-wrap: anywhere; }
 .folha-da-loja { outline: none; }
 .resta-depois { margin: 0; padding: 14px 18px; border-radius: 22px; background: var(--sf2); display: flex; justify-content: space-between; gap: 12px; }
 .resta-depois .num { font-weight: 600; }
@@ -471,3 +473,14 @@ a { color: var(--bl); text-decoration: none; }
 .linha-da-fatura > span > span { display: block; }
 .linha-da-fatura > .num { text-align: right; }
 .aviso-educativo { margin: 10px 24px 0; text-align: center; color: var(--tx3); }
+
+/* Gastos por dia e filtros recolhidos */
+.mes-de-gastos { margin: 0 0 12px; }
+.mes-de-gastos > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; list-style: none; cursor: pointer; }
+.mes-de-gastos > summary::-webkit-details-marker { display: none; }
+.dia-de-gastos { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 0; font-size: 12px; font-weight: 600; color: var(--tx2); }
+.filtros-recolhidos > summary { width: auto; min-height: 44px; display: flex; align-items: center; cursor: pointer; list-style: none; }
+.filtros-recolhidos > summary::-webkit-details-marker { display: none; }
+.filtros-recolhidos[open] { display: flex; flex-direction: column; gap: 12px; }
+.salvar-e-sair { width: 100%; text-align: center; }
+.salvar-e-sair:disabled { opacity: .45; }

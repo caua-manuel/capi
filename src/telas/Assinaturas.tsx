@@ -1,18 +1,19 @@
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import type { Recorrente } from '../motor/recorrentes';
 import { Valor } from './discreto';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 
 /** Os Recorrentes que o Motor achou nas Faturas, com custo anual e destaques. */
 export function Assinaturas({ recorrentes }: { recorrentes: readonly Recorrente[] }) {
   const total = recorrentes.reduce((s, r) => s + r.custoAnual, 0);
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Assinaturas" linha2="o que se repete todo mês" onVoltar={() => navegar('fatura')} />
+      <Cabecalho linha1="Assinaturas" linha2="o que se repete todo mês" onVoltar={() => voltar('fatura')} />
       <Folha>
         {recorrentes.length === 0 ? (
           <section className="cartao" style={{ margin: 0 }}>
             <p className="texto-2" style={{ margin: 0 }}>As cobranças que se repetem aparecem aqui depois de importar 2 Faturas.</p>
+            <button type="button" className="chip" style={{ marginTop: 12 }} onClick={() => navegar('importar-fatura')}>Importar o PDF de uma Fatura</button>
           </section>
         ) : (
           <>

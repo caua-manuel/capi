@@ -15,7 +15,7 @@ import { valorEmCentavos } from '../leitor/url';
 import { lojasQueMaisPesaram } from '../motor/lojas';
 import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, nomeDaLoja } from './formato';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 
 type Confirmada = Extract<ConfirmacaoDaImportacao, { pronto: true }>;
 
@@ -268,7 +268,7 @@ export function ImportarFatura({ idsImportados, categorias, cartoes, prepararRev
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Importar fatura" linha2={revisar ? 'revisar' : c ? 'conferir' : 'PDF do cartão'} onVoltar={() => navegar('fatura')} />
+      <Cabecalho linha1="Importar fatura" linha2={revisar ? 'revisar' : c ? 'conferir' : 'PDF do cartão'} onVoltar={() => voltar('fatura')} />
       <Folha>
         {estado.etapa === 'importada' ? (
           <section className="cartao linha-form" style={{ margin: 0 }} role="status">

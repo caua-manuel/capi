@@ -4,7 +4,7 @@ import { FormNovaCategoria } from '../componentes/FormNovaCategoria';
 import { Icone } from '../componentes/Icone';
 import { ID_OUTROS, NOMES_DOS_GRUPOS, type Categoria, type Grupo } from '../dominio/categorias';
 import { normalizar } from '../leitor/normalizar';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   todas: readonly Categoria[];
@@ -28,7 +28,7 @@ export function Categorias({ todas, escondidas, onAlternarEscondida, onCriar, on
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Categorias" linha2="do seu jeito" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Categorias" linha2="do seu jeito" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" style={{ margin: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

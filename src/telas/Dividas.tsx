@@ -4,7 +4,7 @@ import type { Divida } from '../dominio/onboarding';
 import type { AnaliseDasDividas, Metodo, Quitacao } from '../motor/dividas';
 import { Valor, useModoDiscreto } from './discreto';
 import { formatarReais } from './formato';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   analise: AnaliseDasDividas;
@@ -44,7 +44,7 @@ export function Dividas({ analise: a, dividas }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Suas dívidas" linha2="avalanche x bola de neve" onVoltar={() => navegar('metas')} />
+      <Cabecalho linha1="Suas dívidas" linha2="avalanche x bola de neve" onVoltar={() => voltar('metas')} />
       <Folha>
         <section className="cartao-gelo" style={{ margin: 0 }} aria-label="Comparação">
           <Coluna metodo="avalanche" q={a.avalanche} recomendado={a.recomendado === 'avalanche'} />

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { enderecoDoPagamento } from '../leitor/pushDoAtalho';
 import { NotificacoesDoAtalho } from './NotificacoesDoAtalho';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 import { PRINTS_DO_GUIA, VARIAVEIS_DA_TRANSACAO } from './guiaDoAtalho';
 
 /** Print de um passo; some se o arquivo ainda não existe. */
@@ -32,7 +32,7 @@ export function Atalho() {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Atalho do Apple Pay" linha2="passo a passo" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Atalho do Apple Pay" linha2="passo a passo" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <NotificacoesDoAtalho onCodigoDisponivel={setCodigo} />
         <ol className="passos">

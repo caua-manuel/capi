@@ -3,7 +3,7 @@ import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { resumirUso, type RespostaDoBanco, type Uso } from '../motor/uso';
 import { Valor } from './discreto';
 import { rotuloDaData } from './formato';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 export const RESPOSTAS_DO_BANCO: [RespostaDoBanco, string][] = [['sim', 'Sim'], ['nao', 'Não'], ['nao-precisei', 'Não precisei']];
 
@@ -24,7 +24,7 @@ export function MeuUso({ uso, primeiroGasto, onApagar }: { uso: Uso; primeiroGas
   const linha = (nome: string, valor: string | number) => <li><span>{nome}</span><span className="num">{valor}</span></li>;
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Meu uso" linha2="só neste aparelho" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Meu uso" linha2="só neste aparelho" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao-destaque" style={{ margin: 0 }}>
           <div className="sub">Nos últimos 7 dias, abri por conta própria em</div>

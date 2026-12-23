@@ -3,7 +3,7 @@ import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import type { Categoria } from '../dominio/categorias';
 import type { RegrasDeEstabelecimento } from '../leitor/leitor';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   regras: RegrasDeEstabelecimento;
@@ -26,7 +26,7 @@ export function LojasAprendidas({ regras, categorias, onMudar }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Lojas" linha2="aprendidas" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Lojas" linha2="aprendidas" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" aria-label="Lojas aprendidas" style={{ margin: 0 }}>
           {lojas.length === 0 ? <p className="texto-2" style={{ margin: 0 }}>Vou lembrar da Categoria quando você salvar um Lançamento com Loja.</p> : (

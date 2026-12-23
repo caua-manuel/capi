@@ -5,7 +5,7 @@ import type { Lancamento, OrigemDoLancamento } from '../dominio/lancamento';
 import { filtrarLancamentosDaFatura, type ciclosDosLancamentos, type OrdemDosLancamentos } from '../motor/previsao';
 import { Valor } from './discreto';
 import { nomeDoMes } from './formato';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   ciclos: ReturnType<typeof ciclosDosLancamentos> | null;
@@ -36,7 +36,7 @@ export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar, ca
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Lançamentos" linha2={cartao ? `da fatura do ${cartao}` : 'da fatura'} onVoltar={() => navegar('fatura')} />
+      <Cabecalho linha1="Lançamentos" linha2={cartao ? `da fatura do ${cartao}` : 'da fatura'} onVoltar={() => voltar('fatura')} />
       <Folha>
         {ciclo ? (
           <div className="linha-form lancamentos-da-fatura">
@@ -56,6 +56,8 @@ export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar, ca
                 </select>
               </label>
               <p className="rotulo" style={{ margin: 0 }}>Compras de {dataCurta(ciclo.de)} a {dataCurta(ciclo.ate)}</p>
+              <details className="filtros-recolhidos">
+                <summary className="link">Filtrar e ordenar{escolhidas.length > 0 ? ` (${escolhidas.length})` : ''}</summary>
               <div className="linha-form" role="group" aria-label="Categoria">
                 <span className="rotulo">Categoria</span>
                 <div className="chips">
@@ -74,6 +76,7 @@ export function LancamentosDaFatura({ ciclos, categorias, mensagem, onEditar, ca
                   <option value="menor">Menor valor</option>
                 </select>
               </label>
+              </details>
             </section>
 
             <section className="cartao lista" aria-label="Lançamentos filtrados">

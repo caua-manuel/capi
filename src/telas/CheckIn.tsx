@@ -7,7 +7,7 @@ import { Icone } from '../componentes/Icone';
 import { FormDaConferencia, type Props as PropsDaConferencia } from './Conferir';
 import { Valor } from './discreto';
 import { nomeDaLoja, rotuloDaData } from './formato';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 import { ddmm } from './semanaEmTexto';
 
 interface Props {
@@ -49,7 +49,7 @@ export function CheckIn({ checkin: c, conferencia, categorias, onEscolherCategor
   const f = c.faturaFechada;
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Check-in" linha2="do fim de semana" onVoltar={() => navegar('inicio')} capi="capi-cha.png" />
+      <Cabecalho linha1="Check-in" linha2="do fim de semana" onVoltar={() => voltar('inicio')} capi="capi-cha.png" />
       <Folha>
         {c.tudoCerto && (
           <section className="cartao" style={{ margin: '0 0 22px' }} role="status">

@@ -431,6 +431,9 @@ export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao
       </div>
 
       <div className="onboarding-rodape">
+        {passo !== PASSO_DO_CARTAO && (
+          <button type="button" className="link salvar-e-sair" disabled={!podeSeguir} onClick={() => concluir(false)}>Salvar e sair</button>
+        )}
         <button type="button" className="botao-principal" disabled={!podeSeguir} onClick={avancar}>
           {passo === passos.length - 1 ? 'Ver meu diagnóstico' : 'Continuar'}
           <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>

@@ -5,7 +5,7 @@ import type { Centavos } from '../motor/dinheiro';
 import { PARAMETROS_PADRAO, type Parametros as TabelaDeParametros } from '../motor/parametros';
 import { parametrosPadraoSalvos, type ParametrosSalvos } from '../repositorio/parametros';
 import { Valor } from './discreto';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   salvos: ParametrosSalvos;
@@ -85,7 +85,7 @@ export function Parametros({ salvos, hoje, onSalvar }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Parâmetros" linha2="de mercado" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Parâmetros" linha2="de mercado" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <p className="texto-2" style={{ margin: '0 8px 12px' }}>
           Valores que mudam com o mercado. O Plano e as datas das Metas se recalculam com o que estiver aqui.

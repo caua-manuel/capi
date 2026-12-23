@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import { NOMES_DOS_BANCOS, type Banco, type Cartao, type CartoesDoUsuario } from '../dominio/cartao';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   cartoes: CartoesDoUsuario;
@@ -96,7 +96,7 @@ export function Cartoes({ cartoes, onSalvar, onApagar }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Cartões" linha2="de crédito" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Cartões" linha2="de crédito" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" style={{ margin: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

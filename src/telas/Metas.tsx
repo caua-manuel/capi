@@ -13,7 +13,7 @@ import type { Dica } from '../motor/dicas';
 import { ListaDeDicas } from '../componentes/Dicas';
 import type { SugestaoDeInvestimento } from '../motor/investir';
 import { mesCurto } from './formato';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 
 const OBJETIVOS_DE_META: [Objetivo, string][] = [
   ['juntar-valor', 'Juntar um valor'], ['viagem', 'Viagem'], ['comprar', 'Comprar algo'], ['investir', 'Começar a investir'],
@@ -142,7 +142,7 @@ export function Metas({ plano, metas, renda, temDividas, dicas, investimento, on
   const [criando, setCriando] = useState(false);
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Suas metas" linha2="em ordem de prioridade" onVoltar={() => navegar('ajustes')} capi="capi-dorme.png" />
+      <Cabecalho linha1="Suas metas" linha2="em ordem de prioridade" onVoltar={() => voltar('ajustes')} capi="capi-dorme.png" />
       <Folha>
         <section className="cartao-gelo" style={{ margin: 0 }} aria-label="Resumo">
           <div className="coluna-gelo">

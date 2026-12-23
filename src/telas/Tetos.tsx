@@ -3,13 +3,13 @@ import type { Plano } from '../motor/plano';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Valor } from './discreto';
 import { nomeDoMes } from './formato';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 /** O gasto do mês em cada Categoria contra o Teto. Tela de número: sem Capi (DESIGN.md). */
 export function Tetos({ plano, categorias }: { plano: Plano; categorias: readonly Categoria[] }) {
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Tetos" linha2={`de ${nomeDoMes(plano.mes)}`} onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Tetos" linha2={`de ${nomeDoMes(plano.mes)}`} onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" style={{ margin: 0 }} aria-label="Tetos do mês">
           {plano.tetos.length === 0 ? <p className="texto-2" style={{ margin: 0 }}>Os Tetos por Categoria saem dos seus gastos reais, depois do primeiro mês.</p> : (

@@ -19,11 +19,35 @@ export function enderecoDaRota(rota: Rota): string {
   return `${import.meta.env.BASE_URL}${rota === 'inicio' || rota === 'nao-encontrada' ? '' : rota}`;
 }
 
+interface EstadoDaTela {
+  /** Rolagem da tela, guardada ao sair dela. */
+  y?: number;
+  /** A tela foi aberta de dentro do app: dá para voltar no histórico. */
+  dentro?: boolean;
+}
+
+const estado = () => (window.history.state ?? {}) as EstadoDaTela;
+
 export function navegar(rota: Rota, substituir = false): void {
   const url = enderecoDaRota(rota);
-  if (substituir) window.history.replaceState(null, '', url);
-  else window.history.pushState(null, '', url);
+  if (substituir) {
+    window.history.replaceState({ ...estado(), y: 0 }, '', url);
+  } else {
+    window.history.replaceState({ ...estado(), y: window.scrollY }, '');
+    window.history.pushState({ dentro: true, y: 0 }, '', url);
+  }
   window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+/** Volta para a tela de onde veio; quem abriu pelo endereço vai para o destino padrão. */
+export function voltar(padrao: Rota): void {
+  if (estado().dentro) window.history.back();
+  else navegar(padrao, true);
+}
+
+/** A rolagem que a tela atual tinha quando foi deixada. */
+export function rolagemSalva(): number {
+  return estado().y ?? 0;
 }
 
 /** Endereço completo do app, para montar a URL do Atalho. */

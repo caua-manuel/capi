@@ -3,7 +3,7 @@ import { PRIVACIDADE } from './textosDePrivacidade';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { Icone } from '../componentes/Icone';
 import { ErroDeBackup, arquivoTemSenha, gerarArquivoDeBackup, restaurarArquivoDeBackup } from '../repositorio/backup';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   hoje: string;
@@ -84,7 +84,7 @@ export function Backup({ hoje, ultimoBackup, onExportou }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Backup" linha2="só seu" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Backup" linha2="só seu" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" style={{ margin: 0 }} aria-label="Exportar">
           <h2 className="titulo">Exportar backup</h2>

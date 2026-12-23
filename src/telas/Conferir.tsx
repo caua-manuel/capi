@@ -6,11 +6,12 @@ import type { CartoesDoUsuario } from '../dominio/cartao';
 import type { AjusteDaFatura } from '../dominio/limiteDaFatura';
 import type { EntradaDoMotor } from '../motor';
 import { diferencaDoBanco } from '../motor/conferencia';
+import { faturaNoCapi } from '../motor';
 import type { Centavos } from '../motor/dinheiro';
 import { cicloDaFatura } from '../motor/previsao';
 import { Valor } from './discreto';
 import { rotuloDaData } from './formato';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 
 export interface Props {
   entrada: EntradaDoMotor;
@@ -50,6 +51,7 @@ export function FormDaConferencia({ entrada, cartoes, ajustes, onConferir, onAce
   const ciclo = cicloDaFatura(entrada.hoje, cartao);
   const doCiclo = ajustes.filter((a) => a.cartaoId === cartao.id && a.data >= ciclo.de && a.data <= ciclo.ate);
   const diferenca = valor === null ? null : diferencaDoBanco(entrada, cartao.id, valor);
+  const noCapi = faturaNoCapi(entrada, cartao.id);
 
   return (
     <>
@@ -62,6 +64,13 @@ export function FormDaConferencia({ entrada, cartoes, ajustes, onConferir, onAce
           </div>
         )}
         <section className="cartao linha-form" style={{ margin: 0 }}>
+          {!conferido && noCapi > 0 && (
+            <>
+              <p className="texto-2" style={{ margin: 0 }}>Aqui eu tenho <b className="num"><Valor centavos={noCapi} /></b>. O app do banco mostra o mesmo?</p>
+              <button type="button" className="botao-secundario" disabled={ocupado}
+                onClick={() => void fazer(async () => { setValor(noCapi); await onConferir(cartao.id, 0); setConferido(true); })}>Sim, é esse valor</button>
+            </>
+          )}
           <CampoDinheiro key={cartao.id} id="valor-no-banco" rotulo="Quanto a Fatura aberta mostra no app do banco" valor={valor} grande
             onMudar={(v) => { setValor(v); setConferido(false); }} />
           {!conferido && (
@@ -122,7 +131,7 @@ export function FormDaConferencia({ entrada, cartoes, ajustes, onConferir, onAce
 export function Conferir(props: Props) {
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Conferir" linha2="com o banco" onVoltar={() => navegar('inicio')} />
+      <Cabecalho linha1="Conferir" linha2="com o banco" onVoltar={() => voltar('inicio')} />
       <Folha><FormDaConferencia {...props} aoTerminar={{ rotulo: 'Voltar ao Início', acao: () => navegar('inicio') }} /></Folha>
     </main>
   );
