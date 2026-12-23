@@ -13,10 +13,10 @@ afterAll(() => vi.unstubAllGlobals());
 
 const html = () => renderToStaticMarkup(createElement(Atalho));
 
-it('o guia do Atalho pede a variável Valor, nunca Quantia', () => {
+it('o guia do Atalho pede a variável Valor e avisa que ela pode se chamar Quantia', () => {
   expect(VARIAVEIS_DA_TRANSACAO.valor).toBe('Valor');
   expect(html()).toContain('<code>valor</code> recebe a variável <strong>Valor</strong>');
-  expect(html()).not.toMatch(/Quantia/);
+  expect(html()).toContain('Se não achar Valor, use Quantia');
 });
 
 it('o guia do Atalho liga loja a Comerciante e cartao a Cartão ou Tíquete', () => {

@@ -66,11 +66,11 @@ export function Atalho() {
                 <div>
                   <dt>Cabeçalho <code>Authorization</code></dt>
                   <dd>
-                    Digite <code>Bearer</code>, deixe um espaço e cole o Código do aparelho.
+                    Em uma coluna, digite <code>Authorization</code>. Na outra, cole o valor copiado aqui.
                     {codigo ? (
                       <div className="modelo-url">
-                        <code aria-label="Código do aparelho">{codigo}</code>
-                        <button type="button" className="chip" onClick={() => copiar(codigo, 'Código')}>Copiar código</button>
+                        <code aria-label="Código do aparelho">Bearer {codigo}</code>
+                        <button type="button" className="chip" onClick={() => copiar(`Bearer ${codigo}`, 'Código')}>Copiar valor</button>
                       </div>
                     ) : <p className="rotulo">Ative as notificações acima para obter o código.</p>}
                   </dd>
@@ -84,7 +84,7 @@ export function Atalho() {
                       <li><code>loja</code> recebe a variável <strong>{VARIAVEIS_DA_TRANSACAO.loja}</strong>.</li>
                     </ul>
                     Se você tem mais de um cartão, adicione também o campo opcional <code>cartao</code>, que recebe a variável <strong>{VARIAVEIS_DA_TRANSACAO.cartao}</strong>. O Capi põe o gasto no cartão de mesmo nome; sem esse campo, ou sem um nome parecido, o gasto vai para o cartão padrão.
-                    <p className="rotulo">As variáveis aparecem ao tocar no campo, dentro de Transação. Os nomes podem mudar um pouco com a versão do iOS.</p>
+                    <p className="rotulo">As variáveis aparecem ao tocar no campo, dentro de Transação. Os nomes mudam com a versão do iOS. Se não achar {VARIAVEIS_DA_TRANSACAO.valor}, use Quantia.</p>
                   </dd>
                 </div>
               </dl>
