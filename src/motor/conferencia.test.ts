@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { AjusteDaFatura } from '../dominio/limiteDaFatura';
 import type { Lancamento } from '../dominio/lancamento';
 import { aceitarAjuste, diferencaDoBanco, semAjustesDaFatura, ultimaConferencia } from './conferencia';
-import { calcular, faturaNoCapi, type EntradaDoMotor } from './index';
+import { calcular, faturaNoCapi, informarFatura, type EntradaDoMotor } from './index';
 import { ana, comCartao, entrada } from './teste/pessoas';
 
 let n = 0;
@@ -23,6 +23,11 @@ describe('Conferir com o banco', () => {
   it('diz quanto falta no Capi ou quanto está a mais', () => {
     expect(diferencaDoBanco(em(), 'principal', 16400)).toBe(6400);
     expect(diferencaDoBanco(em(), 'principal', 7000)).toBe(-3000);
+  });
+
+  it('Fixo cadastrado fora do cartão, mas pago nele, continua na comparação', () => {
+    const fixos = [{ id: 'a', versoes: [{ aPartirDe: '2026-01', nome: 'Academia', valor: 12000, dia: 15, categoriaId: 'treino', forma: 'fora' as const }] }];
+    expect(diferencaDoBanco(em({ fixos, lancamentos: [gasto('2026-12-15', 12000, { loja: 'ACADEMIA CENTRO' })] }), 'principal', 12000)).toBe(0);
   });
 
   it('Pix e débito ficam de fora', () => {
@@ -59,6 +64,18 @@ describe('Conferir com o banco', () => {
     const lancamentos = [gasto('2026-12-15', 10000), gasto('2026-12-12', 4000, { cartaoId: 'b' }), gasto('2026-12-09', 9000, { cartaoId: 'b' })];
     expect(diferencaDoBanco(em({ cartoes, lancamentos }), 'b', 4000)).toBe(0);
     expect(diferencaDoBanco(em({ cartoes, lancamentos }), 'principal', 10000)).toBe(0);
+  });
+});
+
+describe('Mudar o valor da Fatura depois de uma conferência', () => {
+  it('não apaga o Ajuste nem devolve dinheiro à semana', () => {
+    const e = em({ ajustesDaFatura: aceitarAjuste(em({ ajustesDaFatura: [{ ...antigo, data: '2026-12-01' }] }), 'principal', 80000, 'c') });
+    const antes = calcular(e).semana;
+    const novos = informarFatura(e, 'principal', 85000, 'n');
+    const depois = calcular({ ...e, ajustesDaFatura: novos }).semana;
+    expect(depois.gasto).toBe(antes.gasto);
+    expect(depois.gastoAntes).toBe(antes.gastoAntes + 5000);
+    expect(faturaNoCapi({ ...e, ajustesDaFatura: novos }, 'principal')).toBe(85000);
   });
 });
 

@@ -144,13 +144,16 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
   return { diagnostico, mesDoPlano, plano, semana, metas, dividas, recorrentes, previsao, previsoes, avisos, dicas, investimento, evolucao };
 }
 
-/** Guarda a diferença entre a Fatura aberta no banco e a do Capi, no lugar da informada antes neste ciclo. */
+/**
+ * Guarda a diferença entre a Fatura aberta no banco e a do Capi, no lugar do valor inicial informado antes neste
+ * ciclo. Os Ajustes das conferências ficam: eles já desceram da semana.
+ */
 export function informarFatura(e: EntradaDoMotor, cartaoId: string, valorNoBanco: Centavos, id: string): AjusteDaFatura[] {
   const cartao = e.cartoes?.cartoes.find((c) => c.id === cartaoId);
   const atuais = [...(e.ajustesDaFatura ?? [])];
   if (!cartao) return atuais;
   const { de, ate } = cicloDaFatura(e.hoje, cartao);
-  const outros = atuais.filter((a) => a.cartaoId !== cartaoId || a.data < de || a.data > ate);
+  const outros = atuais.filter((a) => !a.inicial || a.cartaoId !== cartaoId || a.data < de || a.data > ate);
   const valor = valorNoBanco - faturaNoCapi({ ...e, ajustesDaFatura: outros }, cartaoId);
   return valor === 0 ? outros : [...outros, { id, cartaoId, data: e.hoje, valor, inicial: true }];
 }
