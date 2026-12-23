@@ -176,9 +176,9 @@ function cicloDe(e: EntradaDaSemana, hoje: string) {
 }
 
 /** Quanto o ciclo que já fechou passou do Limite dele, e quanto disso vai para o ciclo seguinte. */
-function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centavos; levado: Centavos } {
+function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centavos; levado: Centavos; gasto: Centavos; limite: Centavos | null } {
   const base = limiteNoCiclo(e.limites, fechamento);
-  if (base === undefined) return { valor: 0, levado: 0 };
+  if (base === undefined) return { valor: 0, levado: 0, gasto: 0, limite: null };
   const { de, ate } = cicloDe(e, fechamento);
   const limite = base - estouroDoCiclo(e, somarDias(de, -1)).levado;
   const { compromissos, livres } = separarCompromissos({ ...e, hoje: ate }, { de, ate });
@@ -187,7 +187,16 @@ function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centav
     + somar(e.ajustes.filter((a) => a.data >= de && a.data <= ate));
   const valor = Math.max(0, gasto - limite);
   const guardar = Math.max(0, e.disponivel - base);
-  return { valor, levado: e.respostasDoEstouro[fechamento] === 'guardar' ? Math.max(0, valor - guardar) : valor };
+  return { valor, levado: e.respostasDoEstouro[fechamento] === 'guardar' ? Math.max(0, valor - guardar) : valor, gasto, limite };
+}
+
+/** O último ciclo da Fatura que fechou: quanto custou e qual era o Limite. Nulo sem cartão ou sem Limite confirmado na época. */
+export function ultimaFaturaFechada(e: EntradaDaSemana): { fechamento: string; total: Centavos; limite: Centavos } | null {
+  const ciclo = cicloDe(e, e.hoje);
+  if (!ciclo.doCartao) return null;
+  const fechamento = somarDias(ciclo.de, -1);
+  const { gasto, limite } = estouroDoCiclo(e, fechamento);
+  return limite === null ? null : { fechamento, total: gasto, limite };
 }
 
 /** Quanto ainda dá para gastar até domingo, dentro do Limite da Fatura. */

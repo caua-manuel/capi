@@ -17,7 +17,7 @@ import type { CartoesDoUsuario } from '../dominio/cartao';
 import { cicloDaFatura, preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
 import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
-import { totalDaFatura, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
+import { totalDaFatura, ultimaFaturaFechada, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
 import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 
 import { evolucaoDaFatura, type EvolucaoDaFatura } from './evolucao';
@@ -96,6 +96,17 @@ function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugeri
   };
 }
 
+/** O que se divide entre a Fatura e guardar: a renda menos os Fixos fora do cartão, as Dívidas e os Anuais. */
+function disponivelPorMes(d: Diagnostico, fixos: readonly OcorrenciaDeFixo[]): Centavos {
+  return d.renda - fixos.filter((f) => f.forma === 'fora').reduce((s, f) => s + f.valor, 0) - d.parcelas - d.anuaisPorMes;
+}
+
+/** A última Fatura fechada, com o Limite que valia. */
+export function faturaFechadaAntesDe(e: EntradaDoMotor): { fechamento: string; total: Centavos; limite: Centavos } | null {
+  const { diagnostico, mesDoPlano } = calcular(e);
+  return ultimaFaturaFechada({ ...entradaDaSemana(e), disponivel: disponivelPorMes(diagnostico, mesDoPlano.fixos), limiteSugerido: 0 });
+}
+
 /** O total da Fatura aberta de um cartão no Capi, para comparar com o que o banco mostra. */
 export function faturaNoCapi(e: EntradaDoMotor, cartaoId: string): Centavos {
   return totalDaFatura({ ...entradaDaSemana(e), limiteSugerido: 0, disponivel: 0 }, cartaoId);
@@ -119,8 +130,7 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     guardaPorMes: e.onboarding.guardaPorMes,
   });
   const metas = metasCom(0);
-  const foraDoCartao = doMes.filter((f) => f.forma === 'fora').reduce((s, f) => s + f.valor, 0);
-  const disponivel = diagnostico.renda - foraDoCartao - diagnostico.parcelas - diagnostico.anuaisPorMes;
+  const disponivel = disponivelPorMes(diagnostico, doMes);
   const semana = valorDaSemana({ ...entradaDaSemana(e), disponivel, limiteSugerido: Math.max(0, disponivel - planoBase.guardarPorMes) });
   const dividas = analisarDividas(e.onboarding.dividas, diagnostico.sobra, diagnostico.renda, e.onboarding.pagaAlemDasParcelas);
   const recorrentes = detectarRecorrentes(e.faturas ?? [], e.parametros.iofInternacional);

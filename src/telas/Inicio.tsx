@@ -48,6 +48,8 @@ interface Props {
   /** Dia da última conferência com o banco no Cartão padrão. */
   conferidoEm: string | null;
   onConferir: () => void;
+  /** Sexta às 18h até domingo, com algum passo pendente. */
+  checkinAberto: boolean;
   onEscolherEstouro: (fechamento: string, resposta: RespostaDoEstouro) => Promise<void>;
   /** Barras de Metas para a home. */
   metas: MetaNaHome[];
@@ -119,7 +121,7 @@ function Atalho({ icone, rotulo, azul, onClick, aria }: { icone: NomeDoIcone; ro
   );
 }
 
-export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, perguntarDoBanco, onResponderDoBanco, lojas, onLancarLoja, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
+export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlternarDiscreto, semPlano, onMontarPlano, plano, semana, nomeDoCartao, onAcertarSemana, onEscolherEstouro, perguntarDoBanco, onResponderDoBanco, lojas, onLancarLoja, pagamentosPerdidos, onDispensarPerdidos, conferidoEm, onConferir, checkinAberto, metas, onMetas, previsao, onFatura, avisos, comprasParaLembrar, onResolverCompra, onPossoComprar, onCalendario, onFecharMes, onCheckin, capi, onCapi }: Props) {
   const discreto = useModoDiscreto();
   const [acertando, setAcertando] = useState(false);
   const [revendoEstouro, setRevendoEstouro] = useState(false);
@@ -176,7 +178,14 @@ export function Inicio({ mes, lancamentos, categorias, onLancar, onEditar, onAlt
               {lojas.map((l) => <button key={l.loja} type="button" onClick={() => onLancarLoja(l)}>{l.loja}</button>)}
             </div>
           )}
-          {semana.limiteConfirmado && semana.ciclo.doCartao && !acertando && (
+          {checkinAberto && !acertando && (
+            <button type="button" className="linha-conferir" onClick={onCheckin}>
+              <Icone nome="check" tamanho={18} />
+              <span className="titulo">Check-in do fim de semana</span>
+              <span className="rotulo">Uns 5 minutos</span>
+            </button>
+          )}
+          {!checkinAberto && semana.limiteConfirmado && semana.ciclo.doCartao && !acertando && (
             <button type="button" className="linha-conferir" onClick={onConferir}>
               <Icone nome="check" tamanho={18} />
               <span className="titulo">Conferir com o banco</span>

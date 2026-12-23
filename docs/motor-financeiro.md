@@ -216,8 +216,7 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 | Ritual | Quando | Duração | O que a pessoa faz |
 | --- | --- | --- | --- |
 | Lançamento rápido | Na hora do gasto (widget/atalho na tela inicial) | 5 s | Valor + categoria em 2 toques |
-| Check-in semanal | Domingo à noite (horário escolhível) | 1 min | Vê "quanto ainda pode gastar até domingo" por categoria e confirma lançamentos |
-| Fechamento mensal | 1 dia após o fechamento da fatura | 3 min | Importa a fatura, revisa "Revisar", vê o placar do mês e o novo plano |
+| Check-in | De sexta às 18h a domingo | Até 5 min | Confere com o banco, escolhe as Categorias que faltam e vê a próxima semana. Depois que a Fatura fecha, vê também quanto ela custou |
 | Dia do pagamento | Data em que a renda cai | 10 s | Confirma "já separei R$ X para as metas" |
 
 **Avisos (no máximo 3 por semana)**
@@ -234,7 +233,6 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 
 **Mecânicas de hábito**
 
-- Sequência de semanas dentro do plano (não de dias: semanas toleram deslizes).
 - Placar mensal simples: quantas categorias ficaram no teto (ex.: 5 de 7).
 - Barra de cada meta sempre visível na home, com a data prevista que se move a cada mês.
 - "Dinheiro salvo": soma do que ficou abaixo do teto, vira aporte extra com 1 toque.
