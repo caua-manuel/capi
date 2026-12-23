@@ -1,5 +1,5 @@
 import { montarCategorias } from '../dominio/categorias';
-import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
+import type { AjusteDaFatura, ComecoDoUso, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 import type { EntradaDoMotor } from '../motor';
 import { mesDaData, somarMeses } from '../motor/datas';
 import type { AjustesDoPlano } from '../motor/plano';
@@ -17,13 +17,13 @@ import { lerParametros } from './parametros';
 export async function lerEntradaDoMotor(hoje: string): Promise<EntradaDoMotor | null> {
   const onboarding = await lerOnboarding();
   if (!onboarding) return null;
-  const [lancamentos, fixos, metas, faturas, cartoes, parametros, proprias, escondidas, limites, ajustes, respostas, ajustesDoPlano] = await Promise.all([
+  const [lancamentos, fixos, metas, faturas, cartoes, parametros, proprias, escondidas, limites, ajustes, respostas, ajustesDoPlano, comeco] = await Promise.all([
     listarLancamentosDesde(somarMeses(mesDaData(hoje), -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(), lerParametros(),
     listarCategoriasProprias(), lerEscondidas(), lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'),
-    lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<AjustesDoPlano>('ajustes-do-plano'),
+    lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<AjustesDoPlano>('ajustes-do-plano'), lerAjuste<ComecoDoUso>('comeco'),
   ]);
   return {
     hoje, onboarding, fixos, metas, faturas, cartoes, lancamentos, categorias: montarCategorias(proprias, escondidas).todas, parametros: parametros.valores,
-    limitesDaFatura: limites, ajustesDaFatura: ajustes, respostasDoEstouro: respostas, ajustesDoPlano,
+    limitesDaFatura: limites, ajustesDaFatura: ajustes, respostasDoEstouro: respostas, ajustesDoPlano, comeco,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Lancamento } from '../dominio/lancamento';
-import { lojasFrequentes } from './lojas';
+import { lojasFrequentes, lojasQueMaisPesaram } from './lojas';
 
 let n = 0;
 const g = (loja: string, data: string, extra: Partial<Lancamento> = {}): Lancamento => ({
@@ -45,4 +45,9 @@ describe('Lojas frequentes', () => {
   it('gasto ainda sem Categoria conta para a Loja, mas não escolhe por ela', () => {
     expect(lojasFrequentes(vezes('Banca', 2, { categoriaId: 'outros', semCategoria: true }), '2026-12-17')).toEqual([{ loja: 'Banca', categoriaId: null }]);
   });
+});
+
+it('as três Lojas que mais pesaram somam as compras e descontam o estorno', () => {
+  const lista = [g('Uber', '2026-12-01'), g('UBER *123', '2026-12-02'), g('iFood', '2026-12-03', { valor: 9000 }), g('iFood', '2026-12-04', { valor: -3000 }), g('Banca', '2026-12-01', { valor: 100 }), g('Livraria', '2026-12-01', { valor: 7000 })];
+  expect(lojasQueMaisPesaram(lista)).toEqual([{ loja: 'Uber', total: 8400 }, { loja: 'Livraria', total: 7000 }, { loja: 'iFood', total: 6000 }]);
 });

@@ -22,7 +22,7 @@ import { AvisoDeNovaVersao } from './componentes/AvisoDeNovaVersao';
 import { NaoEncontrada } from './telas/NaoEncontrada';
 import type { RespostasDoOnboarding } from './dominio/onboarding';
 import { calcular, informarFatura, type EntradaDoMotor } from './motor';
-import type { AjusteDaFatura, Conferencia, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from './dominio/limiteDaFatura';
+import type { AjusteDaFatura, ComecoDoUso, Conferencia, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from './dominio/limiteDaFatura';
 import { informarLimite } from './motor/semana';
 import { aceitarAjuste, diferencaDoBanco, semAjustesDaFatura, ultimaConferencia } from './motor/conferencia';
 import { Conferir } from './telas/Conferir';
@@ -65,6 +65,8 @@ import { Backup } from './telas/Backup';
 import { fatoDaCapi } from './motor/capiDoDia';
 import { Gastos } from './telas/Gastos';
 import { Tetos } from './telas/Tetos';
+import { comecar, type PrimeirasRespostas } from './motor/comeco';
+import { PrimeiroDia, type CartaoDoPrimeiroDia } from './telas/PrimeiroDia';
 import { registrarBackupFeito } from './repositorio/backup';
 import { gravarOnboarding, lerOnboarding } from './repositorio/onboarding';
 import { Diagnostico } from './telas/Diagnostico';
@@ -217,20 +219,22 @@ export function App() {
   useEffect(() => { void lerAjuste<AjustesDoPlano>('ajustes-do-plano').then((s) => s && setAjustesDoPlano(s)); }, []);
   // O Limite da Fatura confirmado e as diferenças informadas entre o banco e o Capi.
   const [limitesDaFatura, setLimitesDaFatura] = useState<LimiteDaFatura[]>([]);
+  const [comeco, setComeco] = useState<ComecoDoUso | undefined>();
   const [conferencias, setConferencias] = useState<Conferencia[]>([]);
   const [respostasDoEstouro, setRespostasDoEstouro] = useState<RespostasDoEstouro>({});
   const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
   const recarregar = useCallback(async () => {
-    const [r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas] = await Promise.all([
+    const [r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas, primeiroDia] = await Promise.all([
       lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
       lerAjuste<boolean>(CHAVE_SALVAR_SOZINHO),
       lerAjuste<PreferenciasDeAvisosPush>(CHAVE_AVISOS_PUSH),
-      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<Conferencia[]>('conferencias'),
+      lerAjuste<LimiteDaFatura[]>('limites-da-fatura'), lerAjuste<AjusteDaFatura[]>('ajustes-da-fatura'), lerAjuste<RespostasDoEstouro>('respostas-do-estouro'), lerAjuste<Conferencia[]>('conferencias'), lerAjuste<ComecoDoUso>('comeco'),
     ]);
     setLimitesDaFatura(limites ?? []);
     setAjustesDaFatura(ajustes ?? []);
     setRespostasDoEstouro(estouros ?? {});
     setConferencias(conferidas ?? []);
+    setComeco(primeiroDia);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
     setPreferenciasPush(lerPreferencias(push));
@@ -349,9 +353,9 @@ export function App() {
     return {
       hoje: dataDeHoje, onboarding, fixos,
       categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, ajustesDoPlano,
-      limitesDaFatura, ajustesDaFatura, respostasDoEstouro,
+      limitesDaFatura, ajustesDaFatura, respostasDoEstouro, comeco,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura, respostasDoEstouro]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura, respostasDoEstouro, comeco]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
@@ -377,6 +381,8 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', anotar);
   }, []);
 
+  const [conviteDeImportar, setConviteDeImportar] = useState(false);
+  useEffect(() => { void lerAjuste<boolean>('convite-de-importar').then((v) => setConviteDeImportar(v === true)); }, []);
   const frequentes = useMemo(() => lojasFrequentes(recentes, dataDeHoje), [recentes, dataDeHoje]);
 
   const fato = useMemo(
@@ -407,6 +413,31 @@ export function App() {
     const lista = emEspera.filter((c) => c.id !== id);
     setEmEspera(lista);
     void gravarAjuste('compras-24h', lista);
+  }
+
+  /** As três telas do primeiro dia: grava tudo e abre o Início já com o número. */
+  async function concluirPrimeiroDia(r: PrimeirasRespostas, c: CartaoDoPrimeiroDia | null) {
+    const dia = hoje();
+    const { onboarding: respostas, limite } = comecar(r, dia);
+    const limites = informarLimite([], limite, dia);
+    const novosCartoes = c && cartoes.cartoes.length === 0 ? { cartoes: [cartaoPrincipal(c)], padrao: ID_DO_CARTAO_PRINCIPAL } : cartoes;
+    const novosFixos = sincronizarFixosDoOnboarding(fixos, respostas, mesDe(dia));
+    if (novosCartoes !== cartoes) await salvarCartoes(novosCartoes);
+    await salvarFixos(novosFixos);
+    await gravarAjuste('limites-da-fatura', limites);
+    if (c && novosCartoes.padrao) {
+      await gravarAjuste('comeco', { cartaoId: novosCartoes.padrao, em: dia, faturaFechada: c.faturaFechada, aCair: c.aCair } satisfies ComecoDoUso);
+      if (c.valorNoBanco !== null) {
+        const entrada: EntradaDoMotor = { hoje: dia, onboarding: respostas, fixos: novosFixos, categorias: todas, lancamentos: recentes, parametros: parametros.valores, cartoes: novosCartoes, limitesDaFatura: limites };
+        await gravarAjuste('ajustes-da-fatura', informarFatura(entrada, novosCartoes.padrao, c.valorNoBanco, crypto.randomUUID()));
+      }
+    }
+    await gravarAjuste('convite-de-importar', true);
+    setConviteDeImportar(true);
+    // Por último: é ele que diz que o começo terminou.
+    await gravarOnboarding(respostas);
+    await recarregar();
+    navegar('inicio', true);
   }
 
   async function concluirOnboarding(respostas: RespostasDoOnboarding, cartaoNovo?: RascunhoDoCartao & DatasDoCartao) {
@@ -662,16 +693,13 @@ export function App() {
         <Fixos fixos={fixos} mes={mes} categorias={visiveis}
           onSalvar={(f) => { setFixos((atuais) => [...atuais.filter((x) => x.id !== f.id), f]); void salvarFixo(f); }} />
       )}
-      {rota === 'onboarding' && onboarding !== null && (
+      {rota === 'onboarding' && onboarding && (
         <Onboarding inicial={onboarding} categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar(onboarding ? 'ajustes' : 'inicio')} />
+          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar('ajustes')} />
       )}
+      {(rota === 'onboarding' || rota === 'diagnostico') && onboarding === undefined && <PrimeiroDia onConcluir={concluirPrimeiroDia} onSair={() => navegar('inicio')} />}
       {rota === 'diagnostico' && saida && (
         <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => navegar('inicio')} onContinuar={() => navegar('inicio')} />
-      )}
-      {rota === 'diagnostico' && onboarding === undefined && (
-        <Onboarding categorias={visiveis} salarioMinimo={parametros.valores.salarioMinimo}
-          perguntarCartao={cartoes.cartoes.length === 0} onConcluir={(r, c) => void concluirOnboarding(r, c)} onSair={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
       {rota === 'nao-encontrada' && <NaoEncontrada />}
@@ -681,6 +709,7 @@ export function App() {
       )}
       {(rota === 'inicio' || rota === 'lancar') && (
         <Inicio lancamentos={recentes} categorias={todas} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} onVerGastos={() => navegar('gastos')}
+          convidarAImportar={conviteDeImportar && faturas.length === 0 && Boolean(cartao)} onImportar={() => navegar('importar-fatura')} onDispensarConvite={() => { setConviteDeImportar(false); void gravarAjuste('convite-de-importar', false); }}
           onLancar={() => setFolha({ tipo: 'novo' })} onAlternarDiscreto={alternarDiscreto} semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           semana={saida?.semana ?? null} fato={fato} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined}
           onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro}

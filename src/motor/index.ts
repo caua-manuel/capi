@@ -17,7 +17,7 @@ import type { CartoesDoUsuario } from '../dominio/cartao';
 import { cicloDaFatura, preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
 import { gerarDicas, type Dica } from './dicas';
 import { totalDaFatura, ultimaFaturaFechada, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
-import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
+import type { AjusteDaFatura, ComecoDoUso, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 
 import { evolucaoDaFatura, type EvolucaoDaFatura } from './evolucao';
 import { sugerirInvestimento, type SugestaoDeInvestimento } from './investir';
@@ -45,6 +45,8 @@ export interface EntradaDoMotor {
   limitesDaFatura?: readonly LimiteDaFatura[];
   /** De onde sai o que cada Fatura fechada passou do Limite. */
   respostasDoEstouro?: RespostasDoEstouro;
+  /** O que a pessoa contou no primeiro dia. */
+  comeco?: ComecoDoUso;
   /** Diferenças entre o banco e o Capi. */
   ajustesDaFatura?: readonly AjusteDaFatura[];
   /** Compra simulada pelo "Posso comprar?". */
@@ -85,7 +87,7 @@ export interface SaidaDoMotor {
 function entradaDaSemana(e: EntradaDoMotor): Omit<EntradaDaSemana, 'limiteSugerido' | 'disponivel'> {
   return {
     hoje: e.hoje, limites: e.limitesDaFatura ?? [], respostasDoEstouro: e.respostasDoEstouro ?? {}, diaDoSalario: e.onboarding.diaDoSalario, cartoes: e.cartoes,
-    lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos, ajustes: e.ajustesDaFatura ?? [],
+    lancamentos: e.lancamentos, faturas: e.faturas ?? [], fixos: e.fixos, ajustes: e.ajustesDaFatura ?? [], comeco: e.comeco,
     iofInternacional: e.parametros.iofInternacional,
   };
 }

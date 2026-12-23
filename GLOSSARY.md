@@ -17,7 +17,7 @@ Uma única pessoa dona dos seus dados. Não existe conta compartilhada.
 _Evitar_: conta, perfil, cliente
 
 **Onboarding**:
-O conjunto de respostas iniciais (renda, fixos, dívidas, reserva, objetivos) que alimenta o primeiro Plano.
+O conjunto de respostas iniciais que alimenta o primeiro Plano. Começa em três telas (renda, contas e guardar, cartão) e pode ser detalhado depois em Suas respostas.
 _Evitar_: cadastro, questionário
 
 **Plano**:

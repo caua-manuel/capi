@@ -42,3 +42,15 @@ export function lojasFrequentes(lancamentos: readonly Lancamento[], hoje: string
     .slice(0, QUANTAS)
     .map(({ loja, categoriaId }) => ({ loja, categoriaId }));
 }
+
+/** As três Lojas com o maior total, para mostrar depois de importar uma Fatura. */
+export function lojasQueMaisPesaram(lancamentos: readonly Lancamento[]): { loja: string; total: number }[] {
+  const porLoja = new Map<string, { loja: string; total: number }>();
+  for (const l of lancamentos) {
+    const chave = chaveDaLoja(l.loja);
+    if (!chave) continue;
+    const atual = porLoja.get(chave) ?? { loja: l.loja, total: 0 };
+    porLoja.set(chave, { ...atual, total: atual.total + l.valor });
+  }
+  return [...porLoja.values()].filter((l) => l.total > 0).sort((a, b) => b.total - a.total).slice(0, QUANTAS);
+}
