@@ -24,6 +24,10 @@ interface Props {
   categorias: readonly Categoria[];
   onEditar: (lancamento: Lancamento) => void;
   onVerGastos: () => void;
+  /** Depois do primeiro dia, oferece importar a última Fatura. */
+  convidarAImportar: boolean;
+  onImportar: () => void;
+  onDispensarConvite: () => void;
   onLancar: () => void;
   onAlternarDiscreto: () => void;
   /** Ainda não respondeu o Onboarding. */
@@ -133,6 +137,16 @@ export function Inicio(p: Props) {
         </button>
       )}
 
+      {p.convidarAImportar && (
+        <section className="cartao" aria-label="Importar a última Fatura">
+          <h2 className="titulo">Quer me ensinar suas Lojas?</h2>
+          <p className="texto-2" style={{ margin: '4px 0 12px' }}>Com o PDF da última Fatura eu já conheço onde você compra. Ele é lido aqui e não fica guardado.</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button type="button" className="chip" style={{ flex: 1 }} onClick={p.onDispensarConvite}>Agora não</button>
+            <button type="button" className="chip" aria-pressed="true" style={{ flex: 1 }} onClick={p.onImportar}>Importar o PDF</button>
+          </div>
+        </section>
+      )}
       {p.perguntarDoBanco && (
         <section className="cartao" aria-label="Pergunta da semana">
           <h2 className="titulo">Nesta semana, olhou aqui antes do banco?</h2>

@@ -17,7 +17,21 @@ Fluxo do usuário:
 
 Princípio de produto: perguntar só o que muda o plano, aceitar estimativas ("mais ou menos") e mostrar um número útil já na primeira tela.
 
+## Primeiro dia: três telas
+
+Código: `src/motor/comeco.ts`.
+
+1. Renda e dia do salário.
+2. Contas fora do cartão e quanto guardar. Limite da Fatura = renda − contas − guardar.
+3. Fechamento da Fatura e quanto ela mostra agora no banco. Opcional: o que ainda vai cair nela e uma Fatura fechada a pagar.
+
+- O que ainda vai cair fica reservado até a primeira Conferência ou o fim do ciclo.
+- Fatura fechada acima do Limite vira estouro do ciclo atual.
+- O dia a dia é estimado como o próprio Limite, para o Diagnóstico não supor que tudo é guardado.
+
 ## Onboarding: perguntas base
+
+Estas perguntas detalham o Plano depois, em Mais → Suas respostas.
 
 São 14 perguntas em 5 blocos; todas aceitam "não sei / estimar". As marcadas com \* são obrigatórias para gerar o primeiro plano.
 

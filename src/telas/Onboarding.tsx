@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react';
-import { PRIVACIDADE } from './textosDePrivacidade';
 import { CampoDinheiro } from '../componentes/CampoDinheiro';
 import { CamposDoCartao } from '../componentes/CamposDoCartao';
 import { rascunhoCompleto, type DatasDoCartao, type RascunhoDoCartao } from '../dominio/cartao';
@@ -11,11 +10,10 @@ import type {
 } from '../dominio/onboarding';
 import type { Centavos } from '../motor/dinheiro';
 import { formatarReais, hoje } from './formato';
-import { navegar } from './rotas';
 
 interface Props {
-  /** Respostas já salvas, para editar. */
-  inicial?: RespostasDoOnboarding;
+  /** Respostas já salvas, para detalhar ou corrigir. */
+  inicial: RespostasDoOnboarding;
   categorias: readonly Categoria[];
   /** Da tabela de Parâmetros: base da estimativa de renda. */
   salarioMinimo: Centavos;
@@ -132,8 +130,6 @@ export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao
   const passos: readonly string[] = perguntarCartao ? [...PASSOS, 'Cartão'] : PASSOS;
   const PASSO_DO_CARTAO = PASSOS.length;
   const [cartao, setCartao] = useState<RascunhoDoCartao>({ nome: '', diaDeFechamento: null, diaDeVencimento: null });
-  // Quem já respondeu antes (editando as respostas) pula as boas-vindas.
-  const [boasVindasFeitas, setBoasVindasFeitas] = useState(Boolean(inicial));
   // Muda quando "não sei os juros" preenche 3%, para os campos de juros mostrarem o novo valor.
   const [versaoDosJuros, setVersaoDosJuros] = useState(0);
   const [r, setR] = useState<Rascunho>(() => rascunhoDe(inicial));
@@ -183,25 +179,6 @@ export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao
   const voltar = () => (passo === 0 ? onSair() : setPasso(passo - 1));
   const mudarFixo = (id: string, parcial: Partial<FixoDeclarado>) => mudar({ fixos: r.fixos.map((f) => (f.id === id ? { ...f, ...parcial } : f)) });
   const mudarDivida = (id: string, parcial: Partial<Divida>) => mudar({ dividas: r.dividas.map((d) => (d.id === id ? { ...d, ...parcial } : d)) });
-
-  if (!boasVindasFeitas) {
-    return (
-      <main className="tela boas-vindas">
-        <img className="capi" src={`${base}capi/capi-acena.png`} alt="" style={{ height: 220 }} />
-        <h1 className="titulo-grande" style={{ marginTop: 20 }}>Oi, eu sou a Capi.<br /><span className="texto-2">Vou cuidar do seu dinheiro de bolso.</span></h1>
-        <p className="texto-2" style={{ margin: '12px 0 0', maxWidth: 300 }}>
-          Faço poucas perguntas, mostro como está sua situação e monto um plano do mês. {PRIVACIDADE.boasVindas}
-        </p>
-        <div className="boas-vindas-rodape">
-          <button type="button" className="botao-principal" onClick={() => setBoasVindasFeitas(true)}>
-            Começar
-            <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
-          </button>
-          <button type="button" className="link" style={{ marginTop: 8, width: 'auto' }} onClick={() => navegar('backup')}>Já tenho um backup: importar</button>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="tela onboarding">

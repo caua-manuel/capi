@@ -31,3 +31,14 @@ export interface Conferencia {
   cartaoId: string;
   data: string;
 }
+
+/** O que a pessoa contou no primeiro dia e o Capi não tinha como saber. */
+export interface ComecoDoUso {
+  cartaoId: string;
+  /** O primeiro dia, AAAA-MM-DD. */
+  em: string;
+  /** Fatura que já fechou e ainda vai ser paga. */
+  faturaFechada: Centavos;
+  /** Assinaturas e Parcelas que ainda entram na Fatura aberta. */
+  aCair: Centavos;
+}

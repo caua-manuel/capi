@@ -1,5 +1,5 @@
 import { nomesParecidos } from '../conciliacao/conciliacao';
-import type { AjusteDaFatura, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from '../dominio/limiteDaFatura';
+import type { AjusteDaFatura, ComecoDoUso, LimiteDaFatura, RespostaDoEstouro, RespostasDoEstouro } from '../dominio/limiteDaFatura';
 import { cartaoDe, type CartoesDoUsuario } from '../dominio/cartao';
 import type { Fatura } from '../dominio/fatura';
 import type { Fixo } from '../dominio/fixo';
@@ -63,6 +63,7 @@ export interface EntradaDaSemana {
   faturas: readonly Fatura[];
   fixos: readonly Fixo[];
   ajustes: readonly AjusteDaFatura[];
+  comeco?: ComecoDoUso;
   iofInternacional: number;
 }
 
@@ -151,6 +152,11 @@ function separarCompromissos(e: EntradaDaSemana, ciclo: { de: string; ate: strin
     });
     const ultimoAjuste = e.ajustes.filter((a) => a.cartaoId === cartao.id && a.data >= ciclo.de && a.data <= e.hoje)
       .reduce((m, a) => (a.data > m ? a.data : m), '');
+    // No primeiro ciclo, a pessoa disse quanto ainda ia cair. A primeira Conferência já traz o que caiu.
+    if (e.comeco?.cartaoId === cartao.id && e.comeco.aCair > 0 && e.comeco.em >= ciclo.de && e.comeco.em <= ciclo.ate && ultimoAjuste <= e.comeco.em) {
+      const previstos = somar(itens.filter((i) => i.origem === 'recorrente' || i.origem === 'parcela'));
+      compromissos.push({ origem: 'recorrente', valor: Math.max(0, e.comeco.aCair - previstos), data: ciclo.ate, cartaoId: cartao.id });
+    }
     // O valor informado pelo banco já inclui o Recorrente com data passada.
     for (const { origem, valor, data } of itens) {
       if (origem === 'lancamento' || origem === 'ajuste' || (origem === 'recorrente' && data <= ultimoAjuste)) continue;
@@ -178,7 +184,15 @@ function cicloDe(e: EntradaDaSemana, hoje: string) {
 /** Quanto o ciclo que já fechou passou do Limite dele, e quanto disso vai para o ciclo seguinte. */
 function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centavos; levado: Centavos; gasto: Centavos; limite: Centavos | null } {
   const base = limiteNoCiclo(e.limites, fechamento);
-  if (base === undefined) return { valor: 0, levado: 0, gasto: 0, limite: null };
+  const levarPara = (valor: Centavos, limiteBase: Centavos) =>
+    (e.respostasDoEstouro[fechamento] === 'guardar' ? Math.max(0, valor - Math.max(0, e.disponivel - limiteBase)) : valor);
+  if (base === undefined) {
+    // A Fatura que já estava fechada no primeiro dia: só o que passa do Limite pesa no ciclo seguinte.
+    const primeiro = e.limites[0]?.valor;
+    const fechadaNoComeco = e.comeco && e.comeco.faturaFechada > 0 && primeiro !== undefined && somarDias(cicloDe(e, e.comeco.em).de, -1) === fechamento;
+    const valor = fechadaNoComeco ? Math.max(0, e.comeco!.faturaFechada - primeiro) : 0;
+    return { valor, levado: levarPara(valor, primeiro ?? 0), gasto: 0, limite: null };
+  }
   const { de, ate } = cicloDe(e, fechamento);
   const limite = base - estouroDoCiclo(e, somarDias(de, -1)).levado;
   const { compromissos, livres } = separarCompromissos({ ...e, hoje: ate }, { de, ate });
@@ -186,8 +200,7 @@ function estouroDoCiclo(e: EntradaDaSemana, fechamento: string): { valor: Centav
   const gasto = somar(compromissos.filter((c) => c.origem !== 'recorrente')) + somar(livres)
     + somar(e.ajustes.filter((a) => a.data >= de && a.data <= ate));
   const valor = Math.max(0, gasto - limite);
-  const guardar = Math.max(0, e.disponivel - base);
-  return { valor, levado: e.respostasDoEstouro[fechamento] === 'guardar' ? Math.max(0, valor - guardar) : valor, gasto, limite };
+  return { valor, levado: levarPara(valor, base), gasto, limite };
 }
 
 /** O último ciclo da Fatura que fechou: quanto custou e qual era o Limite. Nulo sem cartão ou sem Limite confirmado na época. */

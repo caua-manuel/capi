@@ -12,6 +12,7 @@ import { NOMES_DOS_BANCOS, conferirTotal, dataCompleta, montarFatura, somaDasLin
 import { lerFatura, type ResultadoDaLeitura } from '../importador/lerFatura';
 import { cartaoDaFatura, novoCartaoDaFatura, NOVO_CARTAO, type Cartao, type CartoesDoUsuario } from '../dominio/cartao';
 import { valorEmCentavos } from '../leitor/url';
+import { lojasQueMaisPesaram } from '../motor/lojas';
 import { Valor, useModoDiscreto } from './discreto';
 import { centavosParaTexto, hoje, nomeDaLoja } from './formato';
 import { navegar } from './rotas';
@@ -52,7 +53,7 @@ type Estado =
   | { etapa: 'falhou' }
   | { etapa: 'conferir'; conferencia: Conferencia; preparando?: boolean; erroAoPreparar?: boolean }
   | { etapa: 'revisar'; conferencia: Conferencia; fatura: Fatura; cartaoNovo?: Cartao; revisao: RevisaoDaImportacao; gravando?: boolean; erroAoGravar?: boolean }
-  | { etapa: 'importada'; novos: number; juntados: number };
+  | { etapa: 'importada'; novos: number; juntados: number; maiores: { loja: string; total: number }[] };
 
 const dataCurta = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const dataLonga = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -230,7 +231,7 @@ export function ImportarFatura({ idsImportados, categorias, cartoes, prepararRev
     try {
       await onConfirmar(confirmacao, revisar.cartaoNovo);
       const novos = confirmacao.lancamentos.filter((l) => l.origem === 'importacao').length;
-      setEstado({ etapa: 'importada', novos, juntados: confirmacao.lancamentos.length - novos });
+      setEstado({ etapa: 'importada', novos, juntados: confirmacao.lancamentos.length - novos, maiores: lojasQueMaisPesaram(confirmacao.lancamentos) });
     } catch {
       setEstado({ ...revisar, gravando: false, erroAoGravar: true });
     }
@@ -275,6 +276,12 @@ export function ImportarFatura({ idsImportados, categorias, cartoes, prepararRev
             <p className="texto-2" style={{ margin: 0 }}>
               {estado.novos} {estado.novos === 1 ? 'Lançamento novo' : 'Lançamentos novos'} e {estado.juntados} {estado.juntados === 1 ? 'juntado' : 'juntados'} com o que você já tinha lançado. O PDF não ficou guardado.
             </p>
+            {estado.maiores.length > 0 && (
+              <div>
+                <h3 className="titulo" style={{ fontSize: 15 }}>O que mais pesou</h3>
+                <ul className="lista-compra">{estado.maiores.map((m) => <li key={m.loja}><span>{nomeDaLoja(m.loja)}</span><span className="num"><Valor centavos={m.total} /></span></li>)}</ul>
+              </div>
+            )}
             <button type="button" className="botao-principal" onClick={() => navegar('fatura')}>
               Ver a Fatura
               <span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span>
