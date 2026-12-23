@@ -217,43 +217,13 @@ O app se mantém vivo com 3 rituais curtos e poucos avisos, sempre com um númer
 | --- | --- | --- | --- |
 | Lançamento rápido | Na hora do gasto (widget/atalho na tela inicial) | 5 s | Valor + categoria em 2 toques |
 | Check-in | De sexta às 18h a domingo | Até 5 min | Confere com o banco, escolhe as Categorias que faltam e vê a próxima semana. Depois que a Fatura fecha, vê também quanto ela custou |
-| Dia do pagamento | Data em que a renda cai | 10 s | Confirma "já separei R$ X para as metas" |
-
-**Avisos (no máximo 3 por semana)**
-
-| Aviso | Gatilho | Exemplo |
-| --- | --- | --- |
-| Teto em 80% | Categoria chega a 80% do teto antes do dia 20 | "Comida fora: R$ 320 de R$ 400. Faltam 12 dias." |
-| Teto estourado | Passou de 100% | "Passou R$ 56 em compras. Ajustar de outra categoria?" |
-| Ritmo da semana | Gasto da semana acima do ritmo dos dias | "A semana vai rápido: restam R$ 120, cerca de R$ 30 por dia." |
-| Assinatura chegando | 2 dias antes da cobrança prevista | "Amanhã: Prime R$ 34,90. Ainda usa?" |
-| Gasto anual chegando | 30 dias antes | "IPVA em janeiro: R$ 1.200. Caixinha tem R$ 800." |
-| Meta perto | 90% da meta ou marco (25%, 50%, 75%) | "Reserva em 75%. Faltam R$ 3.300." |
-| Sumiu | 7 dias sem abrir | "Sua semana em 1 minuto: você está R$ 80 abaixo do teto." |
 
 **Mecânicas de hábito**
 
-- Placar mensal simples: quantas categorias ficaram no teto (ex.: 5 de 7).
-- Barra de cada meta sempre visível na home, com a data prevista que se move a cada mês.
-- "Dinheiro salvo": soma do que ficou abaixo do teto, vira aporte extra com 1 toque.
 - Revisão de assinaturas a cada 3 meses, com lista e custo anual.
 - Recomeço sem culpa: mês estourado não zera nada; o app mostra o impacto na data e propõe o próximo mês.
 
-**Home minimalista (3 blocos)**: quanto ainda pode gastar nesta semana (e por dia); metas com barra e data; botão de lançar gasto.
-
-## Análise de gastos
-
-Explica para onde vai o dinheiro, só com regras fixas (sem IA) e no aparelho. Código: `src/motor/analise.ts`.
-
-- **Período:** os 3 meses fechados antes do mês atual, pela data da compra. O mês em andamento fica de fora.
-- **Média por mês:** o total dividido pelos meses que tiveram gasto. Sem gasto nos 3 meses, a tela explica o que falta.
-- **Por Grupo e por Categoria:** total, % do total e média por mês, em ordem do que mais pesa.
-- **Alta:** a Categoria em que o último mês fechado ficou pelo menos 20% **e** R$ 50 acima da média dos dois meses anteriores.
-- **Pequenos que somam:** compras abaixo de R$ 50. As Lojas com 3 ou mais compras pequenas aparecem (até 3).
-- **Lojas que mais pesam:** as 5 maiores pelo total. Nomes com a mesma raiz juntam ("IFOOD*LANCHES" entra em "iFood"); "Mercado Central" e "Mercado do Bairro" ficam separados.
-- **Recorrentes:** os da detecção de recorrentes, com o custo por ano somado e dividido por 12.
-- **Fim de semana:** a parte do total comprada no sábado e no domingo.
-- **Achados**, em ordem do impacto por mês: a Categoria que mais pesa (a partir de 25% do total); cada alta; os pequenos (a partir de 10% do total ou R$ 100 por mês); os Recorrentes; a Loja que mais pesa (a partir de 15%, e só se não for toda da Categoria já apontada).
+**Início em uma tela**: a Capi com um fato, o Valor da semana, as Lojas frequentes, conferir ou Check-in, os dois últimos gastos e a Fatura.
 
 ## Limites e cuidados
 

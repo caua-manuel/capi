@@ -8,7 +8,7 @@ export function Assinaturas({ recorrentes }: { recorrentes: readonly Recorrente[
   const total = recorrentes.reduce((s, r) => s + r.custoAnual, 0);
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Assinaturas" linha2="o que se repete todo mês" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Assinaturas" linha2="o que se repete todo mês" onVoltar={() => navegar('fatura')} />
       <Folha>
         {recorrentes.length === 0 ? (
           <section className="cartao" style={{ margin: 0 }}>

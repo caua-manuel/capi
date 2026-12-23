@@ -36,15 +36,11 @@ import { Fixos } from './telas/Fixos';
 import type { Meta } from './dominio/meta';
 import { apagarMeta, listarMetas, salvarMeta } from './repositorio/metas';
 import { Metas } from './telas/Metas';
-import { EseSim } from './telas/EseSim';
-import { aplicarCenario } from './motor/simulador';
 import type { AjustesDoPlano } from './motor/plano';
 import { Dividas } from './telas/Dividas';
 import type { Fatura } from './dominio/fatura';
 import { listarFaturas } from './repositorio/faturas';
 import { Assinaturas } from './telas/Assinaturas';
-import { Analise } from './telas/Analise';
-import { analisarGastos } from './motor/analise';
 import { Fatura as TelaFatura, TODOS_OS_CARTOES } from './telas/Fatura';
 import { Cartoes } from './telas/Cartoes';
 import { ImportarFatura } from './telas/ImportarFatura';
@@ -54,15 +50,10 @@ import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, incluirCartao, type 
 import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
 import { bancoPeloNome } from './leitor/cartao';
 import { cartaoDoPendente, salvarPagamentosQueChegaram } from './leitor/pagamentos';
-import type { AvisoMostrado } from './motor/avisos';
 import { Cabecalho, Folha } from './componentes/Cabecalho';
 import { BarraDeBaixo, ehAba } from './componentes/BarraDeBaixo';
 import { gravarParametros, lerParametros, parametrosPadraoSalvos, type ParametrosSalvos } from './repositorio/parametros';
 import { Parametros, resumoDosParametros } from './telas/Parametros';
-import { montarCalendario } from './motor/calendario';
-import { Calendario } from './telas/Calendario';
-import { fecharMes, mesParaFechar } from './motor/fechamento';
-import { Fechamento } from './telas/Fechamento';
 import { fazerCheckin, horaDoCheckin, jaFezCheckin } from './motor/checkin';
 import { lojasFrequentes, type LojaFrequente } from './motor/lojas';
 import { LancarLoja } from './telas/LancarLoja';
@@ -70,11 +61,10 @@ import { perguntarDoBanco, USO_VAZIO, type Uso } from './motor/uso';
 import { anotarAbertura, anotarConferencia, anotarRespostaDoBanco, apagarUso } from './repositorio/uso';
 import { MeuUso } from './telas/MeuUso';
 import { CheckIn } from './telas/CheckIn';
-import { DiaDoPagamento } from './telas/DiaDoPagamento';
-import { Lembretes } from './telas/Lembretes';
 import { Backup } from './telas/Backup';
 import { fatoDaCapi } from './motor/capiDoDia';
 import { Gastos } from './telas/Gastos';
+import { Tetos } from './telas/Tetos';
 import { registrarBackupFeito } from './repositorio/backup';
 import { gravarOnboarding, lerOnboarding } from './repositorio/onboarding';
 import { Diagnostico } from './telas/Diagnostico';
@@ -216,19 +206,6 @@ export function App() {
   const [conferencias, setConferencias] = useState<Conferencia[]>([]);
   const [respostasDoEstouro, setRespostasDoEstouro] = useState<RespostasDoEstouro>({});
   const [ajustesDaFatura, setAjustesDaFatura] = useState<AjusteDaFatura[]>([]);
-  const [avisosMostrados, setAvisosMostrados] = useState<AvisoMostrado[]>([]);
-  // Última abertura antes de hoje, lida uma vez, para o Aviso "sumiu".
-  const [ultimaAbertura, setUltimaAbertura] = useState<string | undefined>();
-
-  useEffect(() => {
-    void (async () => {
-      const anterior = await lerAjuste<string>('ultima-abertura');
-      setUltimaAbertura(anterior && anterior < hoje() ? anterior : undefined);
-      await gravarAjuste('ultima-abertura', hoje());
-      setAvisosMostrados((await lerAjuste<AvisoMostrado[]>('avisos-mostrados')) ?? []);
-    })();
-  }, []);
-
   const recarregar = useCallback(async () => {
     const [r, p, e, o, rec, fx, mt, ft, ct, automatico, push, limites, ajustes, estouros, conferidas] = await Promise.all([
       lerRegras(), listarCategoriasProprias(), lerEscondidas(), lerOnboarding(), listarLancamentosDesde(somarMeses(mes, -5)), listarFixos(), listarMetas(), listarFaturas(), lerCartoes(),
@@ -357,24 +334,16 @@ export function App() {
     if (!onboarding) return null;
     return {
       hoje: dataDeHoje, onboarding, fixos,
-      categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, ajustesDoPlano,
+      categorias: todas, lancamentos: recentes, parametros: parametros.valores, metas, faturas, cartoes, ajustesDoPlano,
       limitesDaFatura, ajustesDaFatura, respostasDoEstouro,
     };
-  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, avisosMostrados, ultimaAbertura, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura, respostasDoEstouro]);
+  }, [dataDeHoje, onboarding, fixos, todas, recentes, metas, faturas, cartoes, parametros, ajustesDoPlano, limitesDaFatura, ajustesDaFatura, respostasDoEstouro]);
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
     preferencias: preferenciasPush, discreto, tetos: saida?.plano.tetos, previsoes: saida?.previsoes ?? [],
     lancamentos: recentes, categorias: todas,
   });
-
-  const calendario = useMemo(() => {
-    if (!onboarding || !saida) return null;
-    return montarCalendario({
-      hoje: hoje(), fixos, recorrentes: saida.recorrentes, lancamentos: recentes, faturas, cartoes, anuais: onboarding.anuais, respondidoEm: onboarding.respondidoEm,
-      salario: onboarding.diaDoSalario ? { dia: onboarding.diaDoSalario, valor: onboarding.renda.valor } : undefined,
-    });
-  }, [onboarding, saida, fixos, faturas, cartoes, recentes]);
 
   // Meu uso: cada volta ao Capi é anotada só no aparelho.
   const [uso, setUso] = useState<Uso>(USO_VAZIO);
@@ -400,16 +369,6 @@ export function App() {
     [saida, onboarding, dataDeHoje, recentes],
   );
 
-  // Fechamento mensal: o placar do mês passado. Só calcula quando a tela está aberta.
-  const mesFechado = mesParaFechar(hoje());
-  const placar = useMemo(
-    () => (rota === 'fechamento' && entradaDoMotor ? fecharMes(entradaDoMotor, mesFechado) : null),
-    [rota, entradaDoMotor, mesFechado],
-  );
-  const analise = useMemo(
-    () => (rota === 'analise' ? analisarGastos({ hoje: dataDeHoje, lancamentos: recentes, categorias: todas, recorrentes: saida?.recorrentes ?? [] }) : null),
-    [rota, dataDeHoje, recentes, todas, saida],
-  );
   const [ultimoBackup, setUltimoBackup] = useState<string | undefined>();
   const [checkinFechadoEm, setCheckinFechadoEm] = useState<string | undefined>();
   useEffect(() => { void lerAjuste<string>('checkin-fechado-em').then(setCheckinFechadoEm); }, []);
@@ -418,30 +377,7 @@ export function App() {
     () => ((rota === 'checkin' || naHoraDoCheckin) && entradaDoMotor ? fazerCheckin(entradaDoMotor, { conferencias, ultimoBackup }) : null),
     [rota, naHoraDoCheckin, entradaDoMotor, conferencias, ultimoBackup],
   );
-  const [pagamentosSeparados, setPagamentosSeparados] = useState<string[]>([]);
-  useEffect(() => { void lerAjuste<string[]>('pagamentos-separados').then((l) => setPagamentosSeparados(l ?? [])); }, []);
-  function separeiOPagamento() {
-    const lista = [...pagamentosSeparados, mes];
-    setPagamentosSeparados(lista);
-    void gravarAjuste('pagamentos-separados', lista);
-  }
-  const [fechamentosComAporte, setFechamentosComAporte] = useState<string[]>([]);
-  useEffect(() => {
-    void lerAjuste<string[]>('fechamentos-com-aporte').then((l) => setFechamentosComAporte(l ?? []));
-    void lerAjuste<string>('ultimo-backup').then(setUltimoBackup);
-  }, []);
-  function virarAporte() {
-    if (!placar?.aporteExtra) return;
-    const { metaId, valor } = placar.aporteExtra;
-    const meta = metas.find((m) => m.id === metaId);
-    if (!meta) return;
-    const atualizada = { ...meta, valorAtual: meta.valorAtual + valor };
-    setMetas((atuais) => atuais.map((m) => (m.id === metaId ? atualizada : m)));
-    void salvarMeta(atualizada);
-    const lista = [...fechamentosComAporte, placar.mes];
-    setFechamentosComAporte(lista);
-    void gravarAjuste('fechamentos-com-aporte', lista);
-  }
+  useEffect(() => { void lerAjuste<string>('ultimo-backup').then(setUltimoBackup); }, []);
 
   // Regra das 24 horas: compras guardadas e as que já passaram de 24 h.
   const [emEspera, setEmEspera] = useState<CompraEmEspera[]>([]);
@@ -457,17 +393,6 @@ export function App() {
     setEmEspera(lista);
     void gravarAjuste('compras-24h', lista);
   }
-
-  // Guarda os Avisos que apareceram pela primeira vez, para o limite de 3 por semana.
-  useEffect(() => {
-    if (!saida) return;
-    const novos = saida.avisos.filter((a) => !avisosMostrados.some((m) => m.chave === a.chave));
-    if (novos.length === 0) return;
-    const corte = somarDias(hoje(), -30);
-    const lista = [...avisosMostrados.filter((m) => m.data >= corte), ...novos.map((a) => ({ chave: a.chave, data: hoje() }))];
-    setAvisosMostrados(lista);
-    void gravarAjuste('avisos-mostrados', lista);
-  }, [saida, avisosMostrados]);
 
   async function concluirOnboarding(respostas: RespostasDoOnboarding, cartaoNovo?: RascunhoDoCartao & DatasDoCartao) {
     await gravarOnboarding(respostas);
@@ -650,51 +575,25 @@ export function App() {
         await (categoriaId ? gravarRegra(loja, categoriaId) : apagarRegra(loja));
         setRegras(await lerRegras());
       }} />}
-      {rota === 'fechamento' && placar && (
-        <Fechamento placar={placar} temDados={recentes.some((l) => mesDe(l.data) === mesFechado)}
-          nomeDaCategoria={(id) => todas.find((c) => c.id === id)?.nome ?? 'Outros'}
-          assinaturasParecidas={(() => {
-            const parecidas = (saida?.recorrentes ?? []).filter((r) => r.duplicada);
-            return parecidas.length > 1 ? { quantidade: parecidas.length, custoAnual: parecidas.reduce((s, r) => s + r.custoAnual, 0) } : null;
-          })()}
-          diasDesdeOBackup={ultimoBackup ? Math.max(0, Math.round((Date.parse(hoje()) - Date.parse(ultimoBackup)) / 86400000)) : null}
-          aporteFeito={fechamentosComAporte.includes(placar.mes)} onVirarAporte={virarAporte} />
-      )}
       {rota === 'checkin' && checkin && (
         <CheckIn checkin={checkin} conferencia={propsDaConferencia!} categorias={visiveis}
           onEscolherCategoria={async (l, categoriaId) => { await salvarLancamentoERegra(comCategoria(l, categoriaId), []); await recarregar(); }}
           onFechar={() => { setCheckinFechadoEm(dataDeHoje); void gravarAjuste('checkin-fechado-em', dataDeHoje); navegar('inicio'); }} />
       )}
-      {rota === 'dia-do-pagamento' && saida && (
-        <DiaDoPagamento mes={mes} hoje={hoje()} diaDoSalario={onboarding?.diaDoSalario} guardarPorMes={saida.plano.guardarPorMes} aportes={saida.metas.escada}
-          jaSeparou={pagamentosSeparados.includes(mes)} onSeparei={separeiOPagamento} />
-      )}
-      {rota === 'lembretes' && <Lembretes diaDoSalario={onboarding?.diaDoSalario} />}
       {rota === 'backup' && (
         <Backup hoje={hoje()} ultimoBackup={ultimoBackup} onExportou={() => { void registrarBackupFeito(hoje()); setUltimoBackup(hoje()); }} />
       )}
-      {rota === 'calendario' && calendario && <Calendario calendario={calendario} hoje={hoje()} />}
       {rota === 'parametros' &&<Parametros salvos={parametros} hoje={hoje()} onSalvar={salvarParametros} />}
       {rota === 'metas' && saida && (
         <Metas plano={saida.metas} metas={metas} renda={saida.diagnostico.renda} temDividas={saida.dividas !== null} dicas={saida.dicas} investimento={saida.investimento}
           onSalvar={(m) => { setMetas((atuais) => [...atuais.filter((x) => x.id !== m.id), m]); void salvarMeta(m); }}
           onApagar={(id) => { setMetas((atuais) => atuais.filter((x) => x.id !== id)); void apagarMeta(id); }} />
       )}
-      {rota === 'ese' && entradaDoMotor && (
-        <EseSim entrada={entradaDoMotor} metas={metas} categorias={todas} onAplicar={(cenario) => {
-          const { ajustes, metas: novas } = aplicarCenario(entradaDoMotor, cenario);
-          setAjustesDoPlano(ajustes);
-          void gravarAjuste('ajustes-do-plano', ajustes);
-          setMetas(novas);
-          for (const n of novas) if (n !== metas.find((m) => m.id === n.id)) void salvarMeta(n);
-          navegar('metas');
-        }} />
-      )}
       {rota === 'dividas' && saida?.dividas && onboarding && <Dividas analise={saida.dividas} dividas={onboarding.dividas} />}
       {rota === 'dividas' && saida && !saida.dividas && (
         <main className="tela tela-detalhe">
           <Cabecalho linha1="Suas dívidas" linha2="nenhuma por aqui" onVoltar={() => navegar('ajustes')} />
-          <Folha><p className="texto-2">Você não informou dívidas. Se tiver alguma, inclua em Ajustes → Suas respostas.</p></Folha>
+          <Folha><p className="texto-2">Você não informou dívidas. Se tiver alguma, inclua em Mais → Suas respostas.</p></Folha>
         </main>
       )}
       {rota === 'posso-comprar' && entradaDoMotor && (
@@ -742,7 +641,7 @@ export function App() {
           onApagar={(id) => { void apagarCartao(id).then(recarregar); }} />
       )}
       {rota === 'assinaturas' && <Assinaturas recorrentes={saida?.recorrentes ?? []} />}
-      {rota === 'analise' && analise && <Analise analise={analise} categorias={todas} />}
+      {rota === 'tetos' && saida && <Tetos plano={saida.plano} categorias={todas} />}
       {rota === 'fixos' && (
         <Fixos fixos={fixos} mes={mes} categorias={visiveis}
           onSalvar={(f) => { setFixos((atuais) => [...atuais.filter((x) => x.id !== f.id), f]); void salvarFixo(f); }} />

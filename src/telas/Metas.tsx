@@ -10,7 +10,7 @@ import {
 } from '../motor/metas';
 import { Valor } from './discreto';
 import type { Dica } from '../motor/dicas';
-import { ListaDeDicas } from '../componentes/Avisos';
+import { ListaDeDicas } from '../componentes/Dicas';
 import type { SugestaoDeInvestimento } from '../motor/investir';
 import { mesCurto } from './formato';
 import { navegar } from './rotas';
@@ -142,7 +142,7 @@ export function Metas({ plano, metas, renda, temDividas, dicas, investimento, on
   const [criando, setCriando] = useState(false);
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Suas metas" linha2="em ordem de prioridade" onVoltar={() => navegar('inicio')} capi="capi-dorme.png" />
+      <Cabecalho linha1="Suas metas" linha2="em ordem de prioridade" onVoltar={() => navegar('ajustes')} capi="capi-dorme.png" />
       <Folha>
         <section className="cartao-gelo" style={{ margin: 0 }} aria-label="Resumo">
           <div className="coluna-gelo">
@@ -229,7 +229,6 @@ export function Metas({ plano, metas, renda, temDividas, dicas, investimento, on
         ) : (
           <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
             <button type="button" className="chip chip-novo" onClick={() => setCriando(true)}>+ Nova meta</button>
-            {metas.length > 0 && <button type="button" className="chip" onClick={() => navegar('ese')}>E se…</button>}
           </div>
         )}
         <p className="rotulo" style={{ textAlign: 'center', margin: '16px 8px 0', color: 'var(--tx3)' }}>

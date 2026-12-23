@@ -448,7 +448,7 @@ export function Onboarding({ inicial, categorias, salarioMinimo, perguntarCartao
         {passo === PASSO_DO_CARTAO && (
           <Pergunta linha1="Você usa cartão" linha2="de crédito?">
             <CamposDoCartao valor={cartao} onMudar={setCartao} />
-            <p className="ajuda">É opcional. Com as datas eu prevejo a fatura. Dá para cadastrar outros cartões depois, em Ajustes.</p>
+            <p className="ajuda">É opcional. Com as datas eu prevejo a fatura. Dá para cadastrar outros cartões depois, em Mais.</p>
           </Pergunta>
         )}
       </div>

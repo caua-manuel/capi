@@ -34,7 +34,7 @@ export function PossoComprar({ entrada, categorias, onEsperar24h }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Posso comprar?" linha2="veja antes de pagar" onVoltar={() => navegar('inicio')} />
+      <Cabecalho linha1="Posso comprar?" linha2="veja antes de pagar" onVoltar={() => navegar('ajustes')} />
       <Folha>
         <section className="cartao linha-form" style={{ margin: 0 }}>
           <div className="campo"><input aria-label="O que você quer comprar" placeholder="O que é (ex.: tênis)" value={descricao} onChange={(e) => setDescricao(e.target.value)} /></div>

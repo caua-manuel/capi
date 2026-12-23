@@ -15,7 +15,6 @@ import { detectarRecorrentes, type Recorrente } from './recorrentes';
 import type { Fatura } from '../dominio/fatura';
 import type { CartoesDoUsuario } from '../dominio/cartao';
 import { cicloDaFatura, preverFaturasPorCartao, somarPrevisoes, type PrevisaoDeFatura, type PrevisaoDoCartao } from './previsao';
-import { escolherAvisos, type Aviso, type AvisoMostrado } from './avisos';
 import { gerarDicas, type Dica } from './dicas';
 import { totalDaFatura, ultimaFaturaFechada, valorDaSemana, type EntradaDaSemana, type ValorDaSemana } from './semana';
 import type { AjusteDaFatura, LimiteDaFatura, RespostasDoEstouro } from '../dominio/limiteDaFatura';
@@ -40,10 +39,6 @@ export interface EntradaDoMotor {
   faturas?: readonly Fatura[];
   /** Os cartões e o padrão; sem cartão não há Previsão de fatura. */
   cartoes?: CartoesDoUsuario;
-  /** Avisos já mostrados, para o limite de 3 por semana. */
-  avisosMostrados?: readonly AvisoMostrado[];
-  /** Dia em que o app foi aberto pela última vez antes de hoje, AAAA-MM-DD. */
-  ultimaAbertura?: string;
   /** O que o Usuário aplicou pelo simulador "E se…". */
   ajustesDoPlano?: AjustesDoPlano;
   /** Os Limites da Fatura que o Usuário confirmou. Sem nenhum, vale o sugerido. */
@@ -80,7 +75,6 @@ export interface SaidaDoMotor {
   previsao: PrevisaoDeFatura | null;
   /** Uma por cartão, na ordem dos cartões. */
   previsoes: PrevisaoDoCartao[];
-  avisos: Aviso[];
   dicas: Dica[];
   /** Só quando o objetivo inclui investir e o perfil foi respondido. */
   investimento: SugestaoDeInvestimento | null;
@@ -139,9 +133,6 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     ajustes: e.ajustesDaFatura, iofInternacional: e.parametros.iofInternacional,
   }) : [];
   const previsao = somarPrevisoes(previsoes);
-  const avisos = escolherAvisos({
-    hoje: e.hoje, onboarding: e.onboarding, plano, semana, metas, recorrentes, avisosMostrados: e.avisosMostrados ?? [], ultimaAbertura: e.ultimaAbertura,
-  });
   const dicas = gerarDicas({
     hoje: e.hoje, onboarding: e.onboarding, diagnostico, plano, metas, recorrentes, lancamentos: e.lancamentos, faturas: e.faturas ?? [],
     parametros: e.parametros, metasComExtra: metasCom,
@@ -151,7 +142,7 @@ export function calcular(e: EntradaDoMotor): SaidaDoMotor {
     ? sugerirInvestimento(e.onboarding.perfilDeInvestidor, reservaCompleta)
     : null;
   const evolucao = evolucaoDaFatura({ hoje: e.hoje, lancamentos: e.lancamentos, categorias: e.categorias });
-  return { diagnostico, mesDoPlano, plano, semana, metas, dividas, recorrentes, previsao, previsoes, avisos, dicas, investimento, evolucao };
+  return { diagnostico, mesDoPlano, plano, semana, metas, dividas, recorrentes, previsao, previsoes, dicas, investimento, evolucao };
 }
 
 /**
