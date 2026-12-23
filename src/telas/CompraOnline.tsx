@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Cabecalho, Folha } from '../componentes/Cabecalho';
 import { lerAvisoDoBanco, REGEX_DA_LOJA, REGEX_DO_VALOR } from '../leitor/avisoDoBanco';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 const PASSOS: { titulo: string; texto: string; copiar?: string }[] = [
   { titulo: 'Crie a automação', texto: 'No Atalhos: Automação, + e Notificação. Escolha o app do banco, filtre pela palavra "compra" e marque Executar Imediatamente.' },
@@ -20,7 +20,7 @@ export function CompraOnline() {
   }
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Compra online" linha2="em teste" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Compra online" linha2="em teste" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <p className="texto-2" style={{ margin: '0 8px 12px' }}>Usa o aviso de compra do seu banco. Precisa do Apple Pay já ligado. Se a automação Notificação não aparecer no Atalhos, seu iOS ainda não tem: continue pelas Lojas frequentes.</p>
         <section className="cartao linha-form" style={{ margin: 0 }}>

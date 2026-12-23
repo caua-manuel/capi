@@ -151,7 +151,7 @@ O tom é direto, com número e sem culpa: "Delivery em 80% do teto e faltam 12 d
 
 - Tela base de 390 px de largura, com margem lateral de 16 px nos cartões e 22–24 px nos textos soltos.
 - Espaço de 12 px entre cartões.
-- Telas de detalhe: cabeçalho marinho com altura de 250 a 330 px e o conteúdo subindo por cima numa folha arredondada (30 px).
+- Telas de detalhe: cabeçalho marinho compacto, só com o voltar e o título (cerca de 150 px; um pouco mais quando houver a Capi ou um número), e o conteúdo subindo por cima numa folha arredondada (30 px). A tela é do conteúdo, não do cabeçalho.
 - Barra de baixo flutuante a 26 px da borda, com efeito de vidro (`backdrop-filter: blur(20px) saturate(180%)`). Embaixo dela, um degradê para o conteúdo sumir suavemente.
 - Áreas de toque de no mínimo 44 px.
 

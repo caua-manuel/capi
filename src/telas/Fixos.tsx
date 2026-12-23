@@ -8,7 +8,7 @@ import type { Centavos } from '../motor/dinheiro';
 import { editarFixo, encerrarFixo, versaoNoMes } from '../motor/fixos';
 import { Valor } from './discreto';
 import { nomeDoMes } from './formato';
-import { navegar } from './rotas';
+import { voltar } from './rotas';
 
 interface Props {
   fixos: readonly Fixo[];
@@ -78,7 +78,7 @@ export function Fixos({ fixos, mes, categorias, onSalvar }: Props) {
 
   return (
     <main className="tela tela-detalhe">
-      <Cabecalho linha1="Fixos" linha2="entram sozinhos todo mês" onVoltar={() => navegar('ajustes')} />
+      <Cabecalho linha1="Fixos" linha2="entram sozinhos todo mês" onVoltar={() => voltar('ajustes')} />
       <Folha>
         <section className="cartao" style={{ margin: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>

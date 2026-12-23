@@ -64,6 +64,7 @@ import { CheckIn } from './telas/CheckIn';
 import { Backup } from './telas/Backup';
 import { fatoDaCapi } from './motor/capiDoDia';
 import { Gastos } from './telas/Gastos';
+import { categoriasMaisUsadas } from './motor/categoriasMaisUsadas';
 import { Tetos } from './telas/Tetos';
 import { CompraOnline } from './telas/CompraOnline';
 import { comecar, type PrimeirasRespostas } from './motor/comeco';
@@ -82,7 +83,7 @@ import { Atalho } from './telas/Atalho';
 import { Inicio } from './telas/Inicio';
 import { NovoGasto, type PreenchimentoDoGasto } from './telas/NovoGasto';
 import { centavosParaTexto, hoje, mesDe } from './telas/formato';
-import { navegar, rotaAtual, type Rota } from './telas/rotas';
+import { navegar, rolagemSalva, rotaAtual, type Rota, voltar } from './telas/rotas';
 
 type Folha = { tipo: 'loja'; loja: LojaFrequente } | { tipo: 'novo'; preenchimento?: PreenchimentoDoGasto } | { tipo: 'editar'; lancamento: Lancamento } | null;
 
@@ -177,9 +178,13 @@ export function App() {
     // Depois de ler a URL de entrada, o endereço volta para a Início.
     if (rotaAtual() === 'lancar') navegar('inicio', true);
     const aoNavegar = () => setRota(rotaAtual());
+    window.history.scrollRestoration = 'manual';
     window.addEventListener('popstate', aoNavegar);
     return () => window.removeEventListener('popstate', aoNavegar);
   }, []);
+
+  // Tela nova abre no topo; voltando, fica onde estava.
+  useLayoutEffect(() => { window.scrollTo(0, rolagemSalva()); }, [rota]);
 
   // Nulo enquanto carrega; indefinido quando ainda não respondeu.
   const [onboarding, setOnboarding] = useState<RespostasDoOnboarding | undefined | null>(null);
@@ -384,6 +389,7 @@ export function App() {
 
   const [conviteDeImportar, setConviteDeImportar] = useState(false);
   useEffect(() => { void lerAjuste<boolean>('convite-de-importar').then((v) => setConviteDeImportar(v === true)); }, []);
+  const maisUsadas = useMemo(() => categoriasMaisUsadas(recentes, visiveis.map((c) => c.id), dataDeHoje, 6), [recentes, visiveis, dataDeHoje]);
   const frequentes = useMemo(() => lojasFrequentes(recentes, dataDeHoje), [recentes, dataDeHoje]);
 
   const fato = useMemo(
@@ -640,8 +646,11 @@ export function App() {
       {rota === 'dividas' && saida?.dividas && onboarding && <Dividas analise={saida.dividas} dividas={onboarding.dividas} />}
       {rota === 'dividas' && saida && !saida.dividas && (
         <main className="tela tela-detalhe">
-          <Cabecalho linha1="Suas dívidas" linha2="nenhuma por aqui" onVoltar={() => navegar('ajustes')} />
-          <Folha><p className="texto-2">Você não informou dívidas. Se tiver alguma, inclua em Mais → Suas respostas.</p></Folha>
+          <Cabecalho linha1="Suas dívidas" linha2="nenhuma por aqui" onVoltar={() => voltar('ajustes')} />
+          <Folha>
+            <p className="texto-2" style={{ margin: '0 8px 12px' }}>Você não informou dívidas. Se tiver alguma, eu mostro a ordem para quitar.</p>
+            <button type="button" className="botao-secundario" onClick={() => navegar('onboarding')}>Incluir uma dívida</button>
+          </Folha>
         </main>
       )}
       {rota === 'posso-comprar' && entradaDoMotor && (
@@ -700,7 +709,7 @@ export function App() {
       )}
       {(rota === 'onboarding' || rota === 'diagnostico') && onboarding === undefined && <PrimeiroDia onConcluir={concluirPrimeiroDia} onSair={() => navegar('inicio')} />}
       {rota === 'diagnostico' && saida && (
-        <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => navegar('inicio')} onContinuar={() => navegar('inicio')} />
+        <Diagnostico diagnostico={saida.diagnostico} onVoltar={() => voltar('ajustes')} onContinuar={() => navegar('inicio')} />
       )}
       {rota === 'atalho' && <Atalho />}
       {rota === 'compra-online' && <CompraOnline />}
@@ -740,7 +749,7 @@ export function App() {
           onMaisOpcoes={() => setFolha({ tipo: 'novo', preenchimento: { texto: `${folhaAberta.loja.loja} `, origem: 'manual' } })} />
       )}
       {folhaAberta && folhaAberta.tipo !== 'loja' && (
-        <NovoGasto plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
+        <NovoGasto maisUsadas={maisUsadas} plano={saida?.plano ?? null} key={folhaAberta.tipo === 'editar' ? folhaAberta.lancamento.id : (idDoPendenteAberto ?? 'novo')} categorias={visiveis} todasCategorias={todas} regras={regras}
           onCriarCategoria={criarCategoria} cartoes={cartoes.cartoes}
           cartaoInicial={folhaAberta.tipo === 'editar' ? cartaoDe(folhaAberta.lancamento.cartaoId, cartoes)
             : pendenteAberto ? cartaoDoPendente(pendenteAberto, cartoes) : cartoes.padrao}

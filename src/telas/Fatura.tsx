@@ -7,7 +7,7 @@ import { rascunhoCompleto, type CartoesDoUsuario, type RascunhoDoCartao } from '
 import { CamposDoCartao } from '../componentes/CamposDoCartao';
 import { Valor } from './discreto';
 import { nomeDaLoja, nomeDoMes } from './formato';
-import { navegar } from './rotas';
+import { navegar, voltar } from './rotas';
 import { Evolucao } from './Evolucao';
 import type { EvolucaoDaFatura } from '../motor/evolucao';
 
@@ -84,7 +84,7 @@ export function Fatura({ previsao: total, previsoes, cartoes, selecionado, onSel
   return (
     <main className="tela tela-detalhe">
       <Cabecalho linha1={todos ? 'Faturas' : previsao ? `Fatura de ${mes}` : 'Fatura'} linha2={todos ? 'de todos os cartões' : doCartao ? doCartao.nome : 'prevista'}
-        onVoltar={() => navegar('inicio')} />
+        onVoltar={() => voltar('inicio')} />
       <Folha>
         {varios && (
           <div className="chips" role="group" aria-label="Cartão" style={{ marginBottom: 12 }}>

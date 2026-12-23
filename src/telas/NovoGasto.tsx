@@ -40,11 +40,14 @@ interface Props {
   onCriarCategoria: (nome: string, grupo: Grupo) => Promise<string>;
   /** Os cartões; com mais de um, dá para trocar o cartão do gasto. */
   cartoes?: readonly Cartao[];
+  /** Ids das Categorias que a pessoa mais usa; só elas aparecem até tocar em "Ver todas". */
+  maisUsadas?: readonly string[];
   /** O cartão que já vem escolhido: o padrão, o do Atalho ou o do gasto em edição. */
   cartaoInicial?: string | null;
 }
 
-export function NovoGasto({ plano, categorias, todasCategorias = categorias, regras, editando, preenchimento, outrosPendentes = 0, onSalvar, onApagar, onDescartar, onFechar, onCriarCategoria, cartoes = [], cartaoInicial = null }: Props) {
+export function NovoGasto({ plano, categorias, todasCategorias = categorias, regras, editando, preenchimento, outrosPendentes = 0, onSalvar, onApagar, onDescartar, onFechar, onCriarCategoria, cartoes = [], cartaoInicial = null, maisUsadas }: Props) {
+  const [verTodas, setVerTodas] = useState(false);
   // Só a escolha da pessoa fica no estado: o cartão inicial pode chegar depois que a folha abriu.
   const [cartaoEscolhido, setCartao] = useState<string | null>(null);
   const cartao = cartaoEscolhido ?? cartaoInicial;
@@ -154,7 +157,6 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
         )}
 
         <div style={{ textAlign: 'center' }}>
-          <img className="capi" src={`${import.meta.env.BASE_URL}capi/capi-joinha.png`} alt="" style={{ height: 92, margin: '0 auto 4px' }} />
           <div className="num valor-grande" aria-live="polite">
             <Valor centavos={leitura.valor ?? 0} />
           </div>
@@ -192,11 +194,16 @@ export function NovoGasto({ plano, categorias, todasCategorias = categorias, reg
           <span className="rotulo" style={{ padding: '0 4px', fontSize: 13 }}>Categoria</span>
           {categoriaAtual === null && leitura.valor !== null && <span className="rotulo">Pode salvar agora e escolher depois.</span>}
           <div className="chips">
-            {todasCategorias.filter((c) => c.id === categoriaAtual || categorias.some((visivel) => visivel.id === c.id)).map((c) => (
+            {(verTodas || !maisUsadas
+              ? todasCategorias.filter((c) => c.id === categoriaAtual || categorias.some((visivel) => visivel.id === c.id))
+              : [...maisUsadas, ...(categoriaAtual && !maisUsadas.includes(categoriaAtual) ? [categoriaAtual] : [])].flatMap((id) => todasCategorias.filter((c) => c.id === id))
+            ).map((c) => (
               <button key={c.id} type="button" className="chip" aria-pressed={c.id === categoriaAtual}
                 onClick={() => setCategoriaEscolhida(c.id)}>{c.nome}</button>
             ))}
-            <button type="button" className="chip chip-novo" onClick={() => setCriandoCategoria(true)}>+ Nova categoria</button>
+            {verTodas || !maisUsadas
+              ? <button type="button" className="chip chip-novo" onClick={() => setCriandoCategoria(true)}>+ Nova categoria</button>
+              : <button type="button" className="chip chip-novo" onClick={() => setVerTodas(true)}>Ver todas</button>}
           </div>
           {teto && categoriaAtual !== null && (
             <p className={`linha-teto ${teto.estado}`} aria-live="polite">
