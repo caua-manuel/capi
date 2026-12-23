@@ -293,10 +293,6 @@ a { color: var(--bl); text-decoration: none; }
 
 /* Home */
 .numero-grande { font-family: var(--fonte-titulo); font-size: 44px; font-weight: 600; line-height: 1.05; letter-spacing: -0.035em; margin-top: 4px; }
-.linha-por-dia {
-  margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, .12);
-  display: flex; justify-content: space-between; align-items: baseline; font-weight: 600;
-}
 
 /* Metas */
 .lista-metas { list-style: none; margin: 0; padding: 0; }
@@ -311,24 +307,6 @@ a { color: var(--bl); text-decoration: none; }
 .selo.estado-atencao { background: var(--warnsf); color: var(--warn); }
 
 /* Previsão de fatura */
-.bloco-fatura {
-  display: block; width: calc(100% - 32px); margin: 12px 16px 0; padding: 18px 8px 16px; border: none; border-radius: 26px;
-  text-align: left; color: var(--icetx); background: linear-gradient(180deg, var(--ice1), var(--ice2));
-}
-.fatura-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 10px; font-weight: 600; }
-.pilula-vidro { flex: none; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 12px; background: var(--glass); color: var(--tx2); }
-.fatura-total { padding: 6px 10px 12px; font-size: 32px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
-.fatura-colunas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.fatura-coluna { padding: 0 10px; min-width: 0; }
-.fatura-coluna + .fatura-coluna { border-left: 1px solid rgba(13, 23, 48, .08); }
-.fatura-coluna .nome { font-size: 12px; color: var(--tx2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fatura-coluna .valor { font-size: 19px; font-weight: 600; margin-top: 4px; letter-spacing: -0.03em; white-space: nowrap; line-height: 1.2; }
-.fatura-coluna .valor-longo { font-size: 16px; }
-.fatura-coluna .valor-enorme { font-size: 13px; }
-.fatura-coluna .situacao { font-size: 11px; color: var(--tx3); min-height: 14px; }
-.fatura-coluna .situacao.atencao { color: var(--warn); font-weight: 600; }
-.fatura-coluna .situacao.ruim { color: var(--bad); font-weight: 600; }
-.fatura-vazia { padding: 4px 10px 0; color: var(--tx2); font-size: 14px; }
 
 .cartao-categorias-da-fatura { position: relative; margin: 12px 0 0; }
 .abrir-categorias-da-fatura {
@@ -345,9 +323,6 @@ a { color: var(--bl); text-decoration: none; }
 .fatura-sem-lancamentos { display: grid; justify-items: center; text-align: center; color: var(--tx2); }
 .fatura-sem-lancamentos .capi { height: 92px; }
 .fatura-sem-lancamentos p { margin: 8px 0 0; }
-.chip-pequeno { height: 36px; margin: 12px 10px 0; padding: 0 14px; border-radius: 18px; border: none; background: var(--marinho-chip, var(--hero2)); color: #FFFFFF; font-weight: 600; font-size: 13px; }
-:root[data-tema="escuro"] .fatura-coluna + .fatura-coluna { border-left-color: rgba(255, 255, 255, .1); }
-:root[data-tema="escuro"] .chip-pequeno { background: var(--bl); color: #0B1530; }
 
 /* Início: saudação, hero, atalhos e Metas */
 .hero { position: relative; overflow: hidden; min-height: 190px; margin-top: 16px; }
@@ -366,14 +341,6 @@ a { color: var(--bl); text-decoration: none; }
 .conta-do-dia { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--herotx2); }
 .conta-do-dia > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .conta-do-dia dd { margin: 0; text-align: right; white-space: nowrap; }
-.meta-linha { display: flex; gap: 14px; align-items: center; }
-.meta-icone { width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--sf2); display: flex; align-items: center; justify-content: center; }
-.meta-icone.azul { background: var(--blsf); color: var(--bl); }
-.meta-corpo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.meta-topo { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-.meta-topo > span:first-child { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
-.meta-topo > span:last-child { flex: none; color: var(--tx2); }
-.meta-corpo .barra-progresso { margin-top: 0; }
 .barra-progresso > div.marinho { background: var(--hero1); }
 
 /* Ajustes */
@@ -395,11 +362,9 @@ a { color: var(--bl); text-decoration: none; }
 .lojas-da-categoria .num { flex: none; }
 
 /* Avisos */
-.lista-avisos { list-style: none; margin: 12px 16px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .aviso { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 22px; background: var(--warnsf); color: var(--tx); font-size: 14px; }
 .aviso b { font-weight: 600; }
 .aviso-texto { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.aviso-sino { width: 36px; height: 36px; flex: none; border-radius: 18px; background: var(--sf); color: var(--warn); display: flex; align-items: center; justify-content: center; }
 .link-aviso { width: auto; min-height: 36px; padding: 0 8px; font-size: 13px; }
 
 /* Posso comprar? */
@@ -413,53 +378,15 @@ a { color: var(--bl); text-decoration: none; }
 .boas-vindas-rodape { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 24px); width: min(398px, calc(100% - 32px)); }
 
 /* Fechamento */
-.bloco-placar { margin: 0; padding: 20px 22px; flex-direction: column; gap: 2px; }
-.placar-numero { font-family: var(--fonte-titulo); font-size: 44px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.05; }
 
 /* Calendário */
-.topo-simples { display: flex; align-items: center; justify-content: space-between; padding: 0 20px 6px; }
-.meses-resumo { padding: 10px 16px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.mes-resumo { padding: 14px; border-radius: 22px; background: var(--sf); box-shadow: var(--sh); min-width: 0; }
-.mes-resumo.apertado { background: var(--hero2); color: #FFFFFF; }
-.mes-nome { font-size: 12px; font-weight: 600; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mes-resumo.apertado .mes-nome { color: #F0C25C; }
-.mes-total { font-size: 18px; font-weight: 600; margin: 4px 0 8px; white-space: nowrap; }
-.mes-barra { height: 4px; border-radius: 4px; background: var(--sf2); overflow: hidden; }
-.mes-barra > div { height: 100%; border-radius: 4px; background: var(--bl); }
-.mes-resumo.apertado .mes-barra { background: rgba(255, 255, 255, .15); }
-.mes-resumo.apertado .mes-barra > div { background: #F0C25C; }
-.dica-gelo { margin: 12px 16px 0; padding: 16px 18px; border-radius: 24px; background: linear-gradient(180deg, var(--ice1), var(--ice2)); color: var(--icetx); font-size: 14px; overflow-wrap: anywhere; }
-.lista-compromissos { list-style: none; margin: 0; padding: 0; }
-.lista-compromissos li { display: flex; gap: 14px; align-items: center; padding: 12px 0; }
-.lista-compromissos li + li { border-top: 1px solid var(--ln); }
-.caixa-dia { width: 44px; height: 52px; flex: none; border-radius: 16px; background: var(--sf2); display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.caixa-dia .dia { font-size: 17px; font-weight: 600; line-height: 1; }
-.caixa-dia .semana { font-size: 10px; color: var(--tx2); font-weight: 600; text-transform: uppercase; margin-top: 2px; }
-.compromisso-texto { flex: 1; min-width: 0; }
-.compromisso-nome { font-weight: 600; overflow-wrap: anywhere; }
-.compromisso-valor { font-weight: 600; flex: none; }
 
 /* E se… (simulador) */
-.ese-hero { margin-top: 18px; }
-.ese-hero .sub { font-size: 13px; color: var(--herotx2); }
-.ese-hero .numero-grande { font-size: 42px; font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; }
-.ese-delta { display: inline-block; margin-top: 6px; padding: 6px 12px; border-radius: 14px; background: #FFFFFF; color: #0D1730; font-weight: 600; font-size: 13px; }
-.ese-controles { display: flex; flex-direction: column; gap: 0; }
-.ese-controle { padding: 10px 0; display: flex; flex-direction: column; gap: 10px; }
-.ese-controle + .ese-controle { border-top: 1px solid var(--ln); }
-.ese-linha { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
-.ese-linha label { font-weight: 500; }
-.ese-linha .num { font-weight: 600; }
-.ese-controle input[type=range] { width: 100%; min-height: 44px; accent-color: var(--bl); margin: 0; }
-.ese-aporte { justify-content: space-between; align-items: center; padding: 16px 18px; }
-.acao-fixa { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 26px); max-width: 430px; margin: 0 auto; padding: 0 16px; z-index: 5; }
 
 /* Linha do Teto no Novo gasto e sino da Início */
 .linha-teto { margin: 0; padding: 8px 12px; border-radius: 14px; background: var(--sf2); color: var(--tx2); font-size: 13px; font-weight: 500; }
 .linha-teto.atencao { background: var(--warnsf); color: var(--warn); }
 .linha-teto.estourado { background: var(--badsf); color: var(--bad); }
-.botao-sino { position: relative; }
-.botao-sino .marcador { position: absolute; top: 9px; right: 10px; width: 10px; height: 10px; border-radius: 5px; background: var(--bad); box-shadow: 0 0 0 2px var(--sf); }
 
 /* Instale a Capi primeiro */
 .instalar { text-align: center; }
@@ -493,7 +420,6 @@ a { color: var(--bl); text-decoration: none; }
 .evolucao-legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
 /* Análise de gastos: valor no meio do texto não quebra entre o R$ e o número */
-.tela-analise .num { white-space: nowrap; }
 
 /* Escolha com o efeito escrito embaixo */
 .opcao-com-efeito { width: 100%; min-height: 64px; padding: 12px 16px; border: none; border-radius: 22px; background: var(--sf2); color: var(--tx); text-align: left; display: flex; flex-direction: column; gap: 2px; }

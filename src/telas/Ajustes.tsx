@@ -65,17 +65,24 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualizacao, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas,
   avisosPush, onMudarAvisoPush, erroDosAvisos, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup, resumoDosCartoes }: Props) {
-  const itensDoPlano: Item[] = [
+  const acompanhar: Item[] = [
+    { rota: 'metas', icone: 'alvo', titulo: 'Metas', descricao: 'Quanto falta e quando chega' },
+    { rota: 'posso-comprar', icone: 'sacola', titulo: 'Posso comprar?', descricao: 'Para uma compra maior, antes de pagar' },
+    { rota: 'tetos', icone: 'grafico', titulo: 'Tetos', descricao: 'O gasto do mês em cada Categoria' },
+    { rota: 'diagnostico', icone: 'grafico', titulo: 'Diagnóstico', descricao: 'Sobra, 50-30-20, fôlego e Status' },
+    { rota: 'dividas', icone: 'recibo', titulo: 'Dívidas', descricao: 'Avalanche x bola de neve e texto para renegociar' },
+  ];
+  const cadastros: Item[] = [
     { rota: 'onboarding', icone: 'lapis', titulo: 'Suas respostas', descricao: 'Renda, moradia, fixos, dívidas e objetivos' },
     { rota: 'fixos', icone: 'calendario', titulo: 'Fixos', descricao: quantidadeDeFixos === 0 ? 'Nenhum cadastrado ainda' : quantidadeDeFixos === 1 ? '1 item, entra sozinho todo mês' : `${quantidadeDeFixos} itens, entram sozinhos todo mês` },
     { rota: 'cartoes', icone: 'cartao', titulo: 'Cartões', descricao: resumoDosCartoes },
-    { rota: 'dividas', icone: 'recibo', titulo: 'Dívidas', descricao: 'Avalanche x bola de neve e texto para renegociar' },
-    { rota: 'assinaturas', icone: 'repetir', titulo: 'Assinaturas', descricao: 'Cobranças que se repetem, com custo anual' },
-    { rota: 'diagnostico', icone: 'grafico', titulo: 'Diagnóstico', descricao: 'Sobra, 50-30-20, fôlego e Status' },
-    { rota: 'analise', icone: 'grafico', titulo: 'Análise de gastos', descricao: 'Para onde vai o dinheiro nos últimos 3 meses' },
-    { rota: 'parametros', icone: 'percentual', titulo: 'Parâmetros', descricao: resumoDosParametros },
     { rota: 'categorias', icone: 'etiqueta', titulo: 'Categorias', descricao: `${categoriasPadrao} padrão · ${categoriasProprias} ${categoriasProprias === 1 ? 'sua' : 'suas'}` },
+    { rota: 'lojas-aprendidas', icone: 'etiqueta', titulo: 'Lojas aprendidas', descricao: 'Corrija ou apague a Categoria lembrada' },
+    { rota: 'parametros', icone: 'percentual', titulo: 'Parâmetros', descricao: resumoDosParametros },
   ];
+  const lista = (itens: Item[]) => itens.map((item) => (
+    <Linha key={item.rota} icone={item.icone} titulo={item.titulo} descricao={item.descricao} fim={seta} onClick={() => navegar(item.rota)} />
+  ));
 
   const [procura, setProcura] = useState<ResultadoDaProcura | 'procurando' | null>(null);
   async function atualizarCapi() {
@@ -97,7 +104,7 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
 
   return (
     <main className="tela">
-      <h1 className="titulo-ajustes">Ajustes</h1>
+      <h1 className="titulo-ajustes">Mais</h1>
       <div className="cartao-capi-gelo">
         <img className="capi" src={`${import.meta.env.BASE_URL}capi/capi-cofre.png`} alt="" style={{ height: 96 }} />
         <div>
@@ -106,37 +113,19 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
         </div>
       </div>
 
-      <Grupo titulo="Privacidade">
-        <Linha icone="olhoFechado" titulo="Modo discreto" descricao="Esconde os valores"
-          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Modo discreto" checked={discreto} onChange={onAlternarDiscreto} />} />
-        <Linha icone="escudo" verde titulo={PRIVACIDADE.tituloEmAjustes} descricao={PRIVACIDADE.ponte} />
-      </Grupo>
+      <Grupo titulo="Acompanhar">{lista(acompanhar)}</Grupo>
 
-      <Grupo titulo="Aparência">
-        <div className="linha-ajuste" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-          <span className="ajuste-sub">Claro é o padrão. O escuro é para quem prefere usar à noite.</span>
-          <div className="segmentado" role="radiogroup" aria-label="Aparência">
-            {([['automatica', 'Automática'], ['clara', 'Clara'], ['escura', 'Escura']] as const).map(([id, nome]) => (
-              <button key={id} type="button" role="radio" aria-checked={aparencia === id} onClick={() => onMudarAparencia(id)}>{nome}</button>
-            ))}
-          </div>
-        </div>
-      </Grupo>
-
-      <Grupo titulo="Atalhos do iPhone">
-        <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="Receba uma notificação para categorizar ao pagar" fim={seta} onClick={() => navegar('atalho')} />
+      <Grupo titulo="Apple Pay">
+        <Linha icone="raio" titulo="Lançar pelo Apple Pay" descricao="O gasto entra sozinho e a notificação mostra o que resta" fim={seta} onClick={() => navegar('atalho')} />
         <Linha icone="check" titulo="Salvar pagamentos sozinho" descricao="Loja nova entra e espera você escolher a Categoria"
           fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Salvar pagamentos sozinho"
             checked={salvarConhecidas} onChange={(e) => onMudarSalvarConhecidas(e.target.checked)} />} />
-        <Linha icone="etiqueta" titulo="Lojas aprendidas" descricao="Corrija ou apague a Categoria lembrada" fim={seta} onClick={() => navegar('lojas-aprendidas')} />
         {podeInstalar && (
           <Linha icone="casa" titulo="Instalar na Tela de Início" descricao="Os dados ficam no app instalado, não no navegador" fim={seta} onClick={() => navegar('instalar')} />
         )}
-        <Linha icone="sino" titulo="Lembretes" descricao="Check-in, dia do pagamento e fechamento" fim={seta} onClick={() => navegar('lembretes')} />
       </Grupo>
 
       <Grupo titulo="Avisos por notificação">
-        <Linha icone="sino" titulo="Permissão de notificações" descricao="Configurar a ponte no Capi instalado" fim={seta} onClick={() => navegar('atalho')} />
         {([
           ['teto', 'Teto de Categoria', 'Quando chegar a 80% ou a 100%'],
           ['fatura', 'Fechamento da Fatura', 'Três dias antes de fechar'],
@@ -150,14 +139,24 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
         {erroDosAvisos && <p role="status" className="rotulo">Vou tentar atualizar a agenda quando você abrir o Capi de novo.</p>}
       </Grupo>
 
-      <Grupo titulo="Plano">
-        {itensDoPlano.map((item) => (
-          <Linha key={item.rota} icone={item.icone} titulo={item.titulo} descricao={item.descricao} fim={seta} onClick={() => navegar(item.rota)} />
-        ))}
+      <Grupo titulo="Cadastros">{lista(cadastros)}</Grupo>
+
+      <Grupo titulo="Privacidade e backup">
+        <Linha icone="olhoFechado" titulo="Modo discreto" descricao="Esconde os valores"
+          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Modo discreto" checked={discreto} onChange={onAlternarDiscreto} />} />
+        <Linha icone="escudo" verde titulo={PRIVACIDADE.tituloEmAjustes} descricao={PRIVACIDADE.ponte} />
+        <Linha icone="baixar" titulo="Backup" descricao={`${resumoDoBackup} · senha opcional`} fim={seta} onClick={() => navegar('backup')} />
       </Grupo>
 
-      <Grupo titulo="Backup">
-        <Linha icone="baixar" titulo="Exportar e restaurar" descricao={`${resumoDoBackup} · senha opcional`} fim={seta} onClick={() => navegar('backup')} />
+      <Grupo titulo="Aparência">
+        <div className="linha-ajuste" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+          <span className="ajuste-sub">Claro é o padrão. O escuro é para quem prefere usar à noite.</span>
+          <div className="segmentado" role="radiogroup" aria-label="Aparência">
+            {([['automatica', 'Automática'], ['clara', 'Clara'], ['escura', 'Escura']] as const).map(([id, nome]) => (
+              <button key={id} type="button" role="radio" aria-checked={aparencia === id} onClick={() => onMudarAparencia(id)}>{nome}</button>
+            ))}
+          </div>
+        </div>
       </Grupo>
 
       <Grupo titulo="Sobre o Capi">

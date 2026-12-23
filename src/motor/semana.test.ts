@@ -234,18 +234,6 @@ describe('Total da Fatura no Capi, para comparar com o banco', () => {
   });
 });
 
-describe('Aviso de ritmo da semana', () => {
-  it('aparece quando a semana vai mais rápido que os dias, com o mesmo número do Início', () => {
-    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limitesDaFatura: LIMITES, lancamentos: [gasto('2026-12-08', 40000)] });
-    expect(r.avisos).toContainEqual(expect.objectContaining({ tipo: 'ritmo-da-semana', resta: r.semana.resta, porDia: r.semana.porDia }));
-  });
-
-  it('não aparece dentro do ritmo', () => {
-    const r = rodar(ana, { hoje: '2026-12-08', cartoes: CARTAO, limitesDaFatura: LIMITES, lancamentos: [gasto('2026-12-08', 1000)] });
-    expect(r.avisos.map((a) => a.tipo)).not.toContain('ritmo-da-semana');
-  });
-});
-
 describe('Informar o valor da Fatura aberta', () => {
   const lancamentos = [gasto('2026-12-10', 5000)];
   const base = entrada(ana, { hoje: '2026-12-16', cartoes: CARTAO, lancamentos });

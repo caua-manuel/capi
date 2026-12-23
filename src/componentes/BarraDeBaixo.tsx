@@ -1,20 +1,19 @@
 import { Icone, type NomeDoIcone } from './Icone';
 import { navegar, type Rota } from '../telas/rotas';
 
-export type AbaDaBarra = 'inicio' | 'metas' | 'fatura' | 'ajustes';
+export type AbaDaBarra = 'inicio' | 'fatura' | 'ajustes';
 
 const ABAS: { rota: AbaDaBarra; icone: NomeDoIcone; nome: string }[] = [
   { rota: 'inicio', icone: 'casa', nome: 'Início' },
-  { rota: 'metas', icone: 'alvo', nome: 'Metas' },
   { rota: 'fatura', icone: 'cartao', nome: 'Fatura' },
-  { rota: 'ajustes', icone: 'ajustes', nome: 'Ajustes' },
+  { rota: 'ajustes', icone: 'ajustes', nome: 'Mais' },
 ];
 
 export function ehAba(rota: Rota): rota is AbaDaBarra {
   return ABAS.some((a) => a.rota === rota);
 }
 
-/** Barra de baixo flutuante com vidro: quatro abas e o botão de lançar. */
+/** Barra de baixo flutuante com vidro: três abas e o botão de lançar. */
 export function BarraDeBaixo({ ativa, onLancar }: { ativa: AbaDaBarra; onLancar: () => void }) {
   return (
     <>
