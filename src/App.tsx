@@ -6,7 +6,7 @@ import { Categorias } from './telas/Categorias';
 import { ProvedorDiscreto } from './telas/discreto';
 import { CHAVE_MODO_DISCRETO, gravarAjuste, lerAjuste } from './repositorio/ajustes';
 import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
-import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
+import { AVISOS_PUSH_DESLIGADOS, lerPreferencias, type PreferenciasDeAvisosPush } from './motor/avisosPush';
 import { comCategoria, type Lancamento } from './dominio/lancamento';
 import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor';
 import { DIAS_DO_ESTORNO, periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
@@ -45,7 +45,7 @@ import { Fatura as TelaFatura, TODOS_OS_CARTOES } from './telas/Fatura';
 import { Cartoes } from './telas/Cartoes';
 import { ImportarFatura } from './telas/ImportarFatura';
 import { LancamentosDaFatura } from './telas/LancamentosDaFatura';
-import { ciclosDosLancamentos } from './motor/previsao';
+import { ciclosDosLancamentos, type PrevisaoDoCartao } from './motor/previsao';
 import { cartaoDe, cartaoPrincipal, ID_DO_CARTAO_PRINCIPAL, incluirCartao, type CartoesDoUsuario, type DatasDoCartao, type RascunhoDoCartao } from './dominio/cartao';
 import { apagarCartao, lerCartoes, salvarCartoes } from './repositorio/cartoes';
 import { bancoPeloNome } from './leitor/cartao';
@@ -92,6 +92,9 @@ function folhaDaUrl(): Folha {
   const texto = [entrada.valor !== null ? centavosParaTexto(entrada.valor) : '', entrada.loja].filter(Boolean).join(' ');
   return { tipo: 'novo', preenchimento: { texto, origem: entrada.origem } };
 }
+
+/** Mesma lista vazia a cada desenho, para a agenda de avisos não recomeçar à toa. */
+const semPrevisoes: PrevisaoDoCartao[] = [];
 
 export function App() {
   const [dataDeHoje, setDataDeHoje] = useState(hoje);
@@ -188,7 +191,18 @@ export function App() {
   const cartaoDosLancamentos = cartoes.cartoes.find((c) => c.id === cartaoNaFatura) ?? cartao;
   const [parametros, setParametros] = useState<ParametrosSalvos>(parametrosPadraoSalvos);
   const [preferenciasPush, setPreferenciasPush] = useState<PreferenciasDeAvisosPush | null>(null);
+  const [avisosPausadosAte, setAvisosPausadosAte] = useState<string | undefined>();
+  const [manhaSeDesligou, setManhaSeDesligou] = useState(false);
+  useEffect(() => {
+    void lerAjuste<string | null>('avisos-pausados-ate').then((d) => setAvisosPausadosAte(d ?? undefined));
+    void lerAjuste<boolean>('manha-se-desligou').then((v) => setManhaSeDesligou(v === true));
+  }, []);
+  function pausarAvisos(ate: string | null) {
+    setAvisosPausadosAte(ate ?? undefined);
+    void gravarAjuste('avisos-pausados-ate', ate);
+  }
   function mudarPreferenciasPush(tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) {
+    if (tipo === 'manha' && ligado) { setManhaSeDesligou(false); void gravarAjuste('manha-se-desligou', false); }
     const anteriores = preferenciasPush ?? AVISOS_PUSH_DESLIGADOS;
     const novas = { ...anteriores, [tipo]: ligado };
     setPreferenciasPush(novas);
@@ -219,7 +233,7 @@ export function App() {
     setConferencias(conferidas ?? []);
     setRegras(r);
     setSalvarConhecidas(automatico !== false);
-    setPreferenciasPush(push ?? AVISOS_PUSH_DESLIGADOS);
+    setPreferenciasPush(lerPreferencias(push));
     setProprias(p);
     setEscondidas(e);
     setOnboarding(o);
@@ -341,8 +355,9 @@ export function App() {
   const saida = useMemo(() => (entradaDoMotor ? calcular(entradaDoMotor) : null), [entradaDoMotor]);
   const erroDosAvisos = useAvisosPush({
     ativo: ambiente.standaloneDoIOS || ambiente.modoDeExibicaoStandalone,
-    preferencias: preferenciasPush, discreto, tetos: saida?.plano.tetos, previsoes: saida?.previsoes ?? [],
-    lancamentos: recentes, categorias: todas,
+    preferencias: preferenciasPush, discreto, previsoes: saida?.previsoes ?? semPrevisoes,
+    diaDoSalario: onboarding?.diaDoSalario, conferidoEm: cartao ? ultimaConferencia(conferencias, cartao.id) : null, pausadoAte: avisosPausadosAte,
+    onPausarManha: () => { mudarPreferenciasPush('manha', false); setManhaSeDesligou(true); void gravarAjuste('manha-se-desligou', true); },
   });
 
   // Meu uso: cada volta ao Capi é anotada só no aparelho.
@@ -563,7 +578,8 @@ export function App() {
               setSalvarConhecidas((atual) => atual === ligado ? !ligado : atual);
             });
           }}
-          avisosPush={preferenciasPush} onMudarAvisoPush={mudarPreferenciasPush} erroDosAvisos={erroDosAvisos}
+          avisosPush={preferenciasPush} onMudarAvisoPush={mudarPreferenciasPush} pausadoAte={avisosPausadosAte && avisosPausadosAte > dataDeHoje ? avisosPausadosAte : undefined}
+          onPausar={(pausar) => pausarAvisos(pausar ? somarDias(dataDeHoje, 7) : null)} manhaSeDesligou={manhaSeDesligou} erroDosAvisos={erroDosAvisos}
           categoriasPadrao={todas.length - proprias.length} categoriasProprias={proprias.length}
           resumoDosParametros={resumoDosParametros(parametros.valores)}
           resumoDosCartoes={cartoes.cartoes.length === 0 ? 'Nenhum cadastrado ainda'
