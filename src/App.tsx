@@ -7,7 +7,7 @@ import { ProvedorDiscreto } from './telas/discreto';
 import { CHAVE_MODO_DISCRETO, gravarAjuste, lerAjuste } from './repositorio/ajustes';
 import { useAvisosPush, CHAVE_AVISOS_PUSH } from './telas/useAvisosPush';
 import { AVISOS_PUSH_DESLIGADOS, type PreferenciasDeAvisosPush } from './motor/avisosPush';
-import type { Lancamento } from './dominio/lancamento';
+import { comCategoria, type Lancamento } from './dominio/lancamento';
 import { sugerirCategoria, type RegrasDeEstabelecimento } from './leitor/leitor';
 import { DIAS_DO_ESTORNO, periodoDaFatura, prepararImportacao } from './conciliacao/importacao';
 import { gravarImportacao, listarLancamentosEntre } from './repositorio/importacao';
@@ -64,7 +64,7 @@ import { montarCalendario } from './motor/calendario';
 import { Calendario } from './telas/Calendario';
 import { fecharMes, mesParaFechar } from './motor/fechamento';
 import { Fechamento } from './telas/Fechamento';
-import { fazerCheckin } from './motor/checkin';
+import { fazerCheckin, horaDoCheckin, jaFezCheckin } from './motor/checkin';
 import { lojasFrequentes, type LojaFrequente } from './motor/lojas';
 import { LancarLoja } from './telas/LancarLoja';
 import { perguntarDoBanco, USO_VAZIO, type Uso } from './motor/uso';
@@ -419,14 +419,21 @@ export function App() {
   // Fechamento mensal: o placar do mês passado. Só calcula quando a tela está aberta.
   const mesFechado = mesParaFechar(hoje());
   const placar = useMemo(
-    () => ((rota === 'fechamento' || rota === 'checkin') && entradaDoMotor ? fecharMes(entradaDoMotor, mesFechado) : null),
+    () => (rota === 'fechamento' && entradaDoMotor ? fecharMes(entradaDoMotor, mesFechado) : null),
     [rota, entradaDoMotor, mesFechado],
   );
   const analise = useMemo(
     () => (rota === 'analise' ? analisarGastos({ hoje: dataDeHoje, lancamentos: recentes, categorias: todas, recorrentes: saida?.recorrentes ?? [] }) : null),
     [rota, dataDeHoje, recentes, todas, saida],
   );
-  const checkin = useMemo(() => (rota === 'checkin' && entradaDoMotor ? fazerCheckin(entradaDoMotor) : null), [rota, entradaDoMotor]);
+  const [ultimoBackup, setUltimoBackup] = useState<string | undefined>();
+  const [checkinFechadoEm, setCheckinFechadoEm] = useState<string | undefined>();
+  useEffect(() => { void lerAjuste<string>('checkin-fechado-em').then(setCheckinFechadoEm); }, []);
+  const naHoraDoCheckin = horaDoCheckin(dataDeHoje, new Date().getHours());
+  const checkin = useMemo(
+    () => ((rota === 'checkin' || naHoraDoCheckin) && entradaDoMotor ? fazerCheckin(entradaDoMotor, { conferencias, ultimoBackup }) : null),
+    [rota, naHoraDoCheckin, entradaDoMotor, conferencias, ultimoBackup],
+  );
   const [pagamentosSeparados, setPagamentosSeparados] = useState<string[]>([]);
   useEffect(() => { void lerAjuste<string[]>('pagamentos-separados').then((l) => setPagamentosSeparados(l ?? [])); }, []);
   function separeiOPagamento() {
@@ -435,7 +442,6 @@ export function App() {
     void gravarAjuste('pagamentos-separados', lista);
   }
   const [fechamentosComAporte, setFechamentosComAporte] = useState<string[]>([]);
-  const [ultimoBackup, setUltimoBackup] = useState<string | undefined>();
   useEffect(() => {
     void lerAjuste<string[]>('fechamentos-com-aporte').then((l) => setFechamentosComAporte(l ?? []));
     void lerAjuste<string>('ultimo-backup').then(setUltimoBackup);
@@ -516,6 +522,12 @@ export function App() {
     await gravarAjuste('limites-da-fatura', limites);
     setLimitesDaFatura(limites);
   }
+
+  const propsDaConferencia = entradaDoMotor && {
+    entrada: entradaDoMotor, cartoes, ajustes: ajustesDaFatura, onConferir: registrarConferencia, onLancar: () => setFolha({ tipo: 'novo' }),
+    onAceitar: (cartaoId: string, valor: number) => guardarAjustesDaFatura(aceitarAjuste(entradaDoMotor, cartaoId, valor, crypto.randomUUID())),
+    onDesfazer: (id: string) => guardarAjustesDaFatura(ajustesDaFatura.filter((x) => x.id !== id)),
+  };
 
   async function escolherEstouro(fechamento: string, resposta: RespostaDoEstouro) {
     const novas = { ...respostasDoEstouro, [fechamento]: resposta };
@@ -670,10 +682,9 @@ export function App() {
           aporteFeito={fechamentosComAporte.includes(placar.mes)} onVirarAporte={virarAporte} />
       )}
       {rota === 'checkin' && checkin && (
-        <CheckIn checkin={checkin} nomeDaCategoria={(id) => todas.find((c) => c.id === id)?.nome ?? 'Outros'}
-          onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })}
-          salvoDoMesPassado={placar && !placar.mesZero && placar.dinheiroSalvo > 0 ? placar : null}
-          aporteFeito={placar ? fechamentosComAporte.includes(placar.mes) : false} onVirarAporte={virarAporte} />
+        <CheckIn checkin={checkin} conferencia={propsDaConferencia!} categorias={visiveis}
+          onEscolherCategoria={async (l, categoriaId) => { await salvarLancamentoERegra(comCategoria(l, categoriaId), []); await recarregar(); }}
+          onFechar={() => { setCheckinFechadoEm(dataDeHoje); void gravarAjuste('checkin-fechado-em', dataDeHoje); navegar('inicio'); }} />
       )}
       {rota === 'dia-do-pagamento' && saida && (
         <DiaDoPagamento mes={mes} hoje={hoje()} diaDoSalario={onboarding?.diaDoSalario} guardarPorMes={saida.plano.guardarPorMes} aportes={saida.metas.escada}
@@ -742,9 +753,7 @@ export function App() {
           onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}
       {rota === 'conferir' && entradaDoMotor && (
-        <Conferir entrada={entradaDoMotor} cartoes={cartoes} ajustes={ajustesDaFatura} onConferir={registrarConferencia} onLancar={() => setFolha({ tipo: 'novo' })}
-          onAceitar={(cartaoId, valor) => guardarAjustesDaFatura(aceitarAjuste(entradaDoMotor, cartaoId, valor, crypto.randomUUID()))}
-          onDesfazer={(id) => guardarAjustesDaFatura(ajustesDaFatura.filter((a) => a.id !== id))} />
+        <Conferir {...propsDaConferencia!} />
       )}
       {rota === 'meu-uso' && <MeuUso uso={uso} primeiroGasto={primeiroGasto} onApagar={async () => { await apagarUso(); setUso(USO_VAZIO); }} />}
       {rota === 'cartoes' && (
@@ -780,7 +789,7 @@ export function App() {
           semPlano={onboarding === undefined} onMontarPlano={() => navegar('onboarding')}
           plano={saida?.plano ?? null} metas={metasNaHome} onMetas={() => navegar('metas')}
           semana={saida?.semana ?? null} nomeDoCartao={cartoes.cartoes.length > 1 ? cartao?.nome : undefined} onAcertarSemana={acertarSemana} onEscolherEstouro={escolherEstouro} perguntarDoBanco={perguntarDoBanco(uso, dataDeHoje)} onResponderDoBanco={async (r) => setUso(await anotarRespostaDoBanco(dataDeHoje, r))} lojas={frequentes} onLancarLoja={(loja) => setFolha({ tipo: 'loja', loja })} pagamentosPerdidos={perdidos} onDispensarPerdidos={() => { dispensarPerdidos(); setPerdidos(0); }}
-          conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
+          conferidoEm={cartao ? ultimaConferencia(conferencias, cartao.id) : null} onConferir={() => navegar('conferir')} checkinAberto={naHoraDoCheckin && !jaFezCheckin(checkinFechadoEm, dataDeHoje) && checkin !== null && !checkin.tudoCerto} previsao={saida?.previsao ?? null} onFatura={() => navegar('fatura')} avisos={saida?.avisos ?? []}
           comprasParaLembrar={paraLembrar} onResolverCompra={resolverCompra} onPossoComprar={() => navegar('posso-comprar')} onCalendario={() => navegar('calendario')} onFecharMes={() => navegar('fechamento')} onCheckin={() => navegar('checkin')} capi={capiDeHoje} onCapi={abrirCapi}
           onLancar={() => setFolha({ tipo: 'novo' })} onEditar={(l) => setFolha({ tipo: 'editar', lancamento: l })} />
       )}

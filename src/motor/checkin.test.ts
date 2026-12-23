@@ -1,79 +1,77 @@
 import { describe, expect, it } from 'vitest';
 import type { Lancamento } from '../dominio/lancamento';
-import { fazerCheckin } from './checkin';
-import { calcular } from './index';
-import { ana, entrada } from './teste/pessoas';
+import { fazerCheckin, horaDoCheckin, jaFezCheckin } from './checkin';
+import { calcular, type EntradaDoMotor } from './index';
+import { ana, comCartao, entrada } from './teste/pessoas';
 
 let seq = 0;
-const gasto = (valor: number, categoriaId: string, data: string, extra: Partial<Lancamento> = {}): Lancamento => ({
-  id: `c${++seq}`, valor, loja: 'Loja', categoriaId, data, origem: 'manual', criadoEm: `${data}T12:00:00Z`, ...extra,
+const gasto = (valor: number, data: string, extra: Partial<Lancamento> = {}): Lancamento => ({
+  id: `c${++seq}`, valor, loja: 'Loja', categoriaId: 'compras', data, origem: 'manual', criadoEm: `${data}T12:00:00Z`, ...extra,
+});
+// 2026-12-18 é sexta-feira. A Fatura fecha dia 28.
+const em = (hoje: string, extra: Partial<EntradaDoMotor> = {}) => entrada(ana, {
+  hoje, cartoes: comCartao({ diaDeFechamento: 28, diaDeVencimento: 5 }), limitesDaFatura: [{ aPartirDe: '2026-09-01', valor: 272000 }], ...extra,
+});
+const checkin = (hoje: string, extra: Partial<EntradaDoMotor> = {}, fora: Partial<Parameters<typeof fazerCheckin>[1]> = {}) =>
+  fazerCheckin(em(hoje, extra), { conferencias: [], ultimoBackup: hoje, ...fora });
+
+describe('Janela do Check-in', () => {
+  it('abre na sexta às 18h e vai até o fim do domingo', () => {
+    expect(horaDoCheckin('2026-12-18', 17)).toBe(false);
+    expect(horaDoCheckin('2026-12-18', 18)).toBe(true);
+    expect(horaDoCheckin('2026-12-19', 9)).toBe(true);
+    expect(horaDoCheckin('2026-12-20', 23)).toBe(true);
+    expect(horaDoCheckin('2026-12-21', 9)).toBe(false);
+  });
 });
 
-const historico = (valor: number, categoriaId: string) =>
-  ['2026-09-10', '2026-10-10'].map((d) => gasto(valor, categoriaId, d));
+describe('Fechar o Check-in', () => {
+  it('vale pelo fim de semana inteiro e o próximo volta a chamar', () => {
+    expect(jaFezCheckin('2026-12-18', '2026-12-20')).toBe(true);
+    expect(jaFezCheckin('2026-12-18', '2026-12-25')).toBe(false);
+    expect(jaFezCheckin(undefined, '2026-12-19')).toBe(false);
+  });
+});
 
-// 2026-12-10 é quinta-feira; o domingo seguinte é 2026-12-13.
-describe('Check-in semanal', () => {
-  it('conta os dias até o domingo', () => {
-    expect(fazerCheckin(entrada(ana)).diasAteDomingo).toBe(3);
-    expect(fazerCheckin(entrada(ana, { hoje: '2026-12-13' })).diasAteDomingo).toBe(0);
+describe('Check-in de fim de semana', () => {
+  it('pede a conferência com o banco uma vez por fim de semana', () => {
+    expect(checkin('2026-12-19').faltaConferir).toBe(true);
+    expect(checkin('2026-12-19', {}, { conferencias: [{ cartaoId: 'principal', data: '2026-12-13' }] }).faltaConferir).toBe(true);
+    expect(checkin('2026-12-20', {}, { conferencias: [{ cartaoId: 'principal', data: '2026-12-18' }] }).faltaConferir).toBe(false);
   });
 
-  it('mostra o mesmo Valor da semana do Início', () => {
-    const e = entrada(ana, { lancamentos: [gasto(5000, 'mercado', '2026-12-09')] });
-    expect(fazerCheckin(e).semana).toEqual(calcular(e).semana);
-  });
-
-  it('mostra quanto ainda pode gastar até domingo em cada Categoria, sem passar do que resta no Teto', () => {
-    const lancamentos = [...historico(60000, 'mercado'), ...historico(30000, 'delivery'), gasto(25000, 'delivery', '2026-12-02')];
-    const c = fazerCheckin(entrada(ana, { lancamentos, hoje: '2026-12-10' }));
-    const delivery = c.livrePorCategoria.find((x) => x.categoriaId === 'delivery')!;
-    const mercado = c.livrePorCategoria.find((x) => x.categoriaId === 'mercado')!;
-    expect(delivery.restante).toBeLessThan(mercado.restante);
-    expect(mercado.livreAteDomingo).toBeGreaterThan(0);
-    expect(mercado.livreAteDomingo).toBeLessThanOrEqual(mercado.restante);
-  });
-
-  it('Categoria que passou do Teto não tem nada livre', () => {
-    const lancamentos = [...historico(30000, 'delivery'), gasto(90000, 'delivery', '2026-12-02')];
-    const c = fazerCheckin(entrada(ana, { lancamentos }));
-    const delivery = c.livrePorCategoria.find((x) => x.categoriaId === 'delivery')!;
-    expect(delivery.livreAteDomingo).toBe(0);
-    expect(delivery.estado).toBe('estourado');
-  });
-
-  it('no primeiro mês, sem Tetos, a lista vem vazia', () => {
-    expect(fazerCheckin(entrada(ana)).livrePorCategoria).toEqual([]);
-  });
-
-  it('a sequência conta semanas seguidas dentro do Plano, só com semanas que têm Lançamentos', () => {
-    // Domingo 2026-12-13: a semana é de 07 a 13/12. Limite do mês da Ana: R$ 1.920 → ~R$ 448 por semana.
-    const dentro = (data: string) => gasto(10000, 'mercado', data);
-    const lancamentos = [dentro('2026-12-08'), dentro('2026-12-01'), dentro('2026-11-25')];
-    expect(fazerCheckin(entrada(ana, { lancamentos, hoje: '2026-12-13' })).semanasNoPlano).toBe(3);
-  });
-
-  it('a sequência para na primeira semana acima do ritmo ou sem Lançamentos', () => {
-    const lancamentos = [gasto(10000, 'mercado', '2026-12-08'), gasto(900000, 'mercado', '2026-12-01'), gasto(10000, 'mercado', '2026-11-25')];
-    expect(fazerCheckin(entrada(ana, { lancamentos, hoje: '2026-12-13' })).semanasNoPlano).toBe(1);
-    expect(fazerCheckin(entrada(ana, { lancamentos: [], hoje: '2026-12-13' })).semanasNoPlano).toBe(0);
+  it('sem cartão não há o que conferir', () => {
+    expect(fazerCheckin(entrada(ana, { hoje: '2026-12-19' }), { conferencias: [], ultimoBackup: '2026-12-19' }).faltaConferir).toBe(false);
   });
 
   it('lista os gastos sem Categoria do último mês, de qualquer origem', () => {
     const lancamentos = [
-      gasto(1200, 'outros', '2026-12-09', { loja: 'Banca', semCategoria: true }), gasto(900, 'outros', '2026-12-09', { loja: 'Presente' }),
-      gasto(700, 'outros', '2026-11-20', { loja: 'Antiga', semCategoria: true }), gasto(700, 'outros', '2026-10-20', { loja: 'Velha', semCategoria: true }),
+      gasto(1200, '2026-12-09', { loja: 'Banca', categoriaId: 'outros', semCategoria: true }), gasto(900, '2026-12-09', { loja: 'Presente', categoriaId: 'outros' }),
+      gasto(700, '2026-11-20', { loja: 'Antiga', categoriaId: 'outros', semCategoria: true }), gasto(700, '2026-10-20', { loja: 'Velha', categoriaId: 'outros', semCategoria: true }),
     ];
-    expect(fazerCheckin(entrada(ana, { lancamentos })).semCategoria.map((l) => l.loja)).toEqual(['Banca', 'Antiga']);
+    expect(checkin('2026-12-19', { lancamentos }).semCategoria.map((l) => l.loja)).toEqual(['Banca', 'Antiga']);
   });
 
-  it('lista gastos do Apple Pay da semana que ficaram em Outros', () => {
-    const lancamentos = [
-      gasto(8000, 'outros', '2026-12-09', { origem: 'applepay', loja: 'Posto' }),
-      gasto(3000, 'mercado', '2026-12-09', { origem: 'applepay' }),
-      gasto(5000, 'outros', '2026-11-20', { origem: 'applepay' }),
-    ];
-    const c = fazerCheckin(entrada(ana, { lancamentos }));
-    expect(c.semCategoria.map((l) => l.loja)).toEqual(['Posto']);
+  it('mostra a próxima semana já com o que aconteceu nesta', () => {
+    const lancamentos = [gasto(150000, '2026-12-16')];
+    const { proxima } = checkin('2026-12-19', { lancamentos });
+    expect(proxima).toEqual({ de: '2026-12-21', ate: '2026-12-28', valor: calcular(em('2026-12-21', { lancamentos })).semana.valor });
+  });
+
+  it('mostra a Fatura que fechou nos últimos 7 dias, com o Limite dela', () => {
+    const lancamentos = [gasto(200000, '2026-12-10')];
+    expect(checkin('2027-01-02', { lancamentos }).faturaFechada).toEqual({ fechamento: '2026-12-28', total: 200000, limite: 272000 });
+    expect(checkin('2027-01-09', { lancamentos }).faturaFechada).toBeNull();
+  });
+
+  it('lembra do backup com mais de 30 dias ou nunca feito', () => {
+    expect(checkin('2026-12-19', {}, { ultimoBackup: '2026-11-19' }).lembrarBackup).toBe(false);
+    expect(checkin('2026-12-19', {}, { ultimoBackup: '2026-11-18' }).lembrarBackup).toBe(true);
+    expect(checkin('2026-12-19', {}, { ultimoBackup: undefined }).lembrarBackup).toBe(true);
+  });
+
+  it('sem pendências, está tudo certo', () => {
+    expect(checkin('2026-12-20', {}, { conferencias: [{ cartaoId: 'principal', data: '2026-12-20' }] }).tudoCerto).toBe(true);
+    expect(checkin('2026-12-20').tudoCerto).toBe(false);
   });
 });

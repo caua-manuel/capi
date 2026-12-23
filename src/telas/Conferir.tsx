@@ -12,7 +12,7 @@ import { Valor } from './discreto';
 import { rotuloDaData } from './formato';
 import { navegar } from './rotas';
 
-interface Props {
+export interface Props {
   entrada: EntradaDoMotor;
   cartoes: CartoesDoUsuario;
   ajustes: readonly AjusteDaFatura[];
@@ -22,8 +22,8 @@ interface Props {
   onLancar: () => void;
 }
 
-/** Compara a Fatura aberta no banco com a do Capi. Tela de número: sem Capi (DESIGN.md). */
-export function Conferir({ entrada, cartoes, ajustes, onConferir, onAceitar, onDesfazer, onLancar }: Props) {
+/** O formulário da Conferência, usado na tela própria e no Check-in. `aoTerminar` é o botão depois de bater. */
+export function FormDaConferencia({ entrada, cartoes, ajustes, onConferir, onAceitar, onDesfazer, onLancar, aoTerminar }: Props & { aoTerminar?: { rotulo: string; acao: () => void } }) {
   const [cartaoId, setCartaoId] = useState(cartoes.padrao);
   const [valor, setValor] = useState<Centavos | null>(null);
   const [conferido, setConferido] = useState(false);
@@ -40,13 +40,10 @@ export function Conferir({ entrada, cartoes, ajustes, onConferir, onAceitar, onD
 
   if (!cartao) {
     return (
-      <main className="tela tela-detalhe">
-        <Cabecalho linha1="Conferir" linha2="com o banco" onVoltar={() => navegar('inicio')} />
-        <Folha>
-          <p className="texto-2">Para comparar com o banco, preciso do dia em que a sua Fatura fecha.</p>
-          <button type="button" className="botao-principal" onClick={() => navegar('fatura')}>Cadastrar meu cartão<span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span></button>
-        </Folha>
-      </main>
+      <>
+        <p className="texto-2">Para comparar com o banco, preciso do dia em que a sua Fatura fecha.</p>
+        <button type="button" className="botao-principal" onClick={() => navegar('fatura')}>Cadastrar meu cartão<span className="seta"><Icone nome="seta" tamanho={18} traco={2} /></span></button>
+      </>
     );
   }
 
@@ -55,9 +52,7 @@ export function Conferir({ entrada, cartoes, ajustes, onConferir, onAceitar, onD
   const diferenca = valor === null ? null : diferencaDoBanco(entrada, cartao.id, valor);
 
   return (
-    <main className="tela tela-detalhe">
-      <Cabecalho linha1="Conferir" linha2="com o banco" onVoltar={() => navegar('inicio')} />
-      <Folha>
+    <>
         {cartoes.cartoes.length > 1 && (
           <div className="chips" role="group" aria-label="Cartão" style={{ marginBottom: 12 }}>
             {cartoes.cartoes.map((c) => (
@@ -83,7 +78,7 @@ export function Conferir({ entrada, cartoes, ajustes, onConferir, onAceitar, onD
             {diferenca === 0 ? (
               <>
                 <h2 className="titulo">Bateu com o banco</h2>
-                <button type="button" className="botao-principal" onClick={() => navegar('inicio')}>Voltar ao Início<span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span></button>
+                {aoTerminar && <button type="button" className="botao-principal" onClick={aoTerminar.acao}>{aoTerminar.rotulo}<span className="seta"><Icone nome="check" tamanho={18} traco={2} /></span></button>}
               </>
             ) : (
               <>
@@ -119,7 +114,16 @@ export function Conferir({ entrada, cartoes, ajustes, onConferir, onAceitar, onD
           </section>
         )}
         <p className="rotulo" style={{ margin: '12px 8px 0' }}>Pix e débito ficam de fora, porque não aparecem na Fatura.</p>
-      </Folha>
+    </>
+  );
+}
+
+/** Compara a Fatura aberta no banco com a do Capi. Tela de número: sem Capi (DESIGN.md). */
+export function Conferir(props: Props) {
+  return (
+    <main className="tela tela-detalhe">
+      <Cabecalho linha1="Conferir" linha2="com o banco" onVoltar={() => navegar('inicio')} />
+      <Folha><FormDaConferencia {...props} aoTerminar={{ rotulo: 'Voltar ao Início', acao: () => navegar('inicio') }} /></Folha>
     </main>
   );
 }

@@ -535,3 +535,10 @@ a { color: var(--bl); text-decoration: none; }
 .teclado button { height: 58px; border: none; border-radius: 18px; background: var(--sf2); color: var(--tx); font-size: 24px; font-weight: 500; display: grid; place-items: center; touch-action: manipulation; }
 /* Salvar sempre à vista, mesmo com as Categorias rolando por baixo */
 .folha > .salvar-a-vista { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 10px var(--sf), 0 24px 0 10px var(--sf); }
+
+/* Check-in de fim de semana */
+.topo-do-passo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 8px; }
+.lista-de-escolhas { list-style: none; padding: 6px 18px; }
+.lista-de-escolhas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.lista-de-escolhas li + li { border-top: 1px solid var(--ln); }
+.lista-de-escolhas .seletor { width: 138px; flex: none; }
