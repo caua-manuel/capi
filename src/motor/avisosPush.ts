@@ -1,68 +1,95 @@
-import type { Lancamento } from '../dominio/lancamento';
-import { mesDaData, somarDias } from './datas';
+import { dataDoSalario } from './salario';
+import { diferencaEmDias, somarDias } from './datas';
 import type { Centavos } from './dinheiro';
-import type { TetoDaCategoria } from './plano';
 import type { PrevisaoDoCartao } from './previsao';
 
+// O recibo do pagamento não passa por aqui: ele responde a uma compra e não tem limite.
 export interface PreferenciasDeAvisosPush {
-  teto: boolean;
+  fimDeSemana: boolean;
   fatura: boolean;
-  resumo: boolean;
+  salario: boolean;
+  manha: boolean;
 }
 
-export const AVISOS_PUSH_DESLIGADOS: PreferenciasDeAvisosPush = { teto: false, fatura: false, resumo: false };
+export const AVISOS_PUSH_DESLIGADOS: PreferenciasDeAvisosPush = { fimDeSemana: false, fatura: false, salario: false, manha: false };
 
-type AvisoParaPush = { id: string; data: string; hora: string } & (
-  | { tipo: 'teto'; categoriaId: string; percentual: 80 | 100 }
+/** As preferências salvas. As da versão anterior (Teto e resumo) deixaram de existir. */
+export function lerPreferencias(salvas: unknown): PreferenciasDeAvisosPush {
+  const s = (salvas ?? {}) as Partial<Record<keyof PreferenciasDeAvisosPush, unknown>>;
+  return { fimDeSemana: s.fimDeSemana === true, fatura: s.fatura === true, salario: s.salario === true, manha: s.manha === true };
+}
+
+export type AvisoParaPush = { id: string; data: string; hora: string } & (
+  | { tipo: 'fim-de-semana' | 'salario' | 'manha' }
   /** `cartao` é o nome, só quando há mais de um cartão. */
   | { tipo: 'fatura'; total: Centavos; cartao: string | null }
-  | { tipo: 'resumo'; total: Centavos; maiorCategoriaId: string | null }
 );
 
 interface Entrada {
   hoje: string;
   hora: string;
   preferencias: PreferenciasDeAvisosPush;
-  tetos: readonly TetoDaCategoria[];
   /** Uma por cartão: cada cartão avisa 3 dias antes do próprio fechamento. */
   previsoes: readonly PrevisaoDoCartao[];
-  lancamentos: readonly Lancamento[];
+  diaDoSalario?: number;
+  /** Última Conferência com o banco. */
+  conferidoEm: string | null;
+  /** Dias dos avisos que já saíram, para o limite. */
+  enviados: readonly string[];
+  /** Primeiro dia em que os avisos voltam. */
+  pausadoAte?: string;
 }
 
-export function avisosParaAgendar({ hoje, hora, preferencias, tetos, previsoes, lancamentos }: Entrada): AvisoParaPush[] {
+const DIAS_DA_AGENDA = 7;
+const POR_SEMANA = 2;
+const MANHA = '09:00';
+const NOITE_DE_SEXTA = '19:00';
+
+const diaDaSemana = (data: string) => new Date(`${data}T12:00:00Z`).getUTCDay();
+
+/** Cabe mais um aviso neste dia: nenhum no mesmo dia e no máximo 2 em qualquer intervalo de 7 dias. */
+function cabe(data: string, dias: readonly string[]): boolean {
+  if (dias.includes(data)) return false;
+  for (let i = 0; i < DIAS_DA_AGENDA; i++) {
+    const inicio = somarDias(data, -i);
+    if (dias.filter((d) => d >= inicio && diferencaEmDias(inicio, d) < DIAS_DA_AGENDA).length >= POR_SEMANA) return false;
+  }
+  return true;
+}
+
+/** Os avisos dos próximos 7 dias, já dentro do limite. A ordem dos candidatos é a prioridade. */
+export function avisosParaAgendar(e: Entrada): AvisoParaPush[] {
+  const { hoje, preferencias: p } = e;
+  const candidatos: AvisoParaPush[] = [];
+  if (p.fatura) {
+    for (const { cartaoId, nome, previsao } of e.previsoes) {
+      candidatos.push({ id: `fatura:${cartaoId}:${previsao.ciclo.ate}`, data: somarDias(previsao.ciclo.ate, -3), hora: MANHA, tipo: 'fatura',
+        total: previsao.total, cartao: e.previsoes.length > 1 ? nome : null });
+    }
+  }
+  if (p.salario && e.diaDoSalario) {
+    const { proximo } = dataDoSalario(hoje, e.diaDoSalario);
+    candidatos.push({ id: `salario:${proximo}`, data: proximo, hora: MANHA, tipo: 'salario' });
+  }
+  if (p.fimDeSemana) {
+    const sexta = somarDias(hoje, (5 - diaDaSemana(hoje) + 7) % 7);
+    if (e.conferidoEm !== sexta) candidatos.push({ id: `fim-de-semana:${sexta}`, data: sexta, hora: NOITE_DE_SEXTA, tipo: 'fim-de-semana' });
+  }
+  if (p.manha) {
+    // Hoje a pessoa abriu. Se passar o dia de amanhã inteiro sem abrir, a primeira manhã é a de depois.
+    for (const n of [2, 3]) candidatos.push({ id: `manha:${somarDias(hoje, n)}`, data: somarDias(hoje, n), hora: MANHA, tipo: 'manha' });
+  }
+
   const agenda: AvisoParaPush[] = [];
-  if (preferencias.teto) {
-    for (const teto of tetos) {
-      if (teto.teto <= 0 || teto.uso < 0.8) continue;
-      const percentual = teto.uso >= 1 ? 100 : 80;
-      agenda.push({ id: `teto:${mesDaData(hoje)}:${teto.categoriaId}:${percentual}`, data: hoje, hora,
-        tipo: 'teto', categoriaId: teto.categoriaId, percentual });
-    }
+  for (const c of candidatos) {
+    const dias = diferencaEmDias(hoje, c.data);
+    if (dias < 0 || dias >= DIAS_DA_AGENDA || (dias === 0 && c.hora <= e.hora) || (e.pausadoAte && c.data < e.pausadoAte)) continue;
+    if (cabe(c.data, [...e.enviados, ...agenda.map((a) => a.data)])) agenda.push(c);
   }
+  return agenda.sort((a, b) => (a.data + a.hora).localeCompare(b.data + b.hora));
+}
 
-  if (preferencias.fatura) {
-    for (const { cartaoId, nome, previsao } of previsoes) {
-      const data = somarDias(previsao.ciclo.ate, -3);
-      if (data < hoje) continue;
-      agenda.push({ id: `fatura:${cartaoId}:${previsao.ciclo.ate}`, data, hora: '09:00', tipo: 'fatura', total: previsao.total,
-        cartao: previsoes.length > 1 ? nome : null });
-    }
-  }
-
-  if (preferencias.resumo) {
-    const diaDaSemana = new Date(`${hoje}T00:00:00Z`).getUTCDay();
-    const diasAteDomingo = diaDaSemana === 0 ? (hora >= '20:00' ? 7 : 0) : 7 - diaDaSemana;
-    const domingo = somarDias(hoje, diasAteDomingo);
-    const segunda = somarDias(domingo, -6);
-    const gastos = new Map<string, Centavos>();
-    let total = 0;
-    for (const l of lancamentos) {
-      if (l.data < segunda || l.data > hoje) continue;
-      total += l.valor;
-      gastos.set(l.categoriaId, (gastos.get(l.categoriaId) ?? 0) + l.valor);
-    }
-    const maiorCategoriaId = [...gastos].sort(([a, va], [b, vb]) => vb - va || a.localeCompare(b))[0]?.[0] ?? null;
-    agenda.push({ id: `resumo:${domingo}`, data: domingo, hora: '20:00', tipo: 'resumo', total, maiorCategoriaId });
-  }
-  return agenda;
+/** Quantos avisos da manhã saíram desde a última abertura do Capi. Com 2, ele se desliga sozinho. */
+export function manhasIgnoradas(historico: ReadonlyMap<string, number>, ultimaAbertura: number, agora: number): number {
+  return [...historico].filter(([id, em]) => id.startsWith('manha:') && em > ultimaAbertura && em <= agora).length;
 }

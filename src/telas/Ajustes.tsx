@@ -20,6 +20,11 @@ interface Props {
   onMudarSalvarConhecidas: (ligado: boolean) => void;
   avisosPush: PreferenciasDeAvisosPush | null;
   onMudarAvisoPush: (tipo: keyof PreferenciasDeAvisosPush, ligado: boolean) => void;
+  /** Primeiro dia em que os avisos voltam, durante uma pausa. */
+  pausadoAte?: string;
+  onPausar: (pausar: boolean) => void;
+  /** O aviso da manhã se desligou depois de duas vezes ignorado. */
+  manhaSeDesligou: boolean;
   erroDosAvisos: boolean;
   quantidadeDeFixos: number;
   categoriasPadrao: number;
@@ -64,7 +69,7 @@ function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
 }
 
 export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualizacao, aparencia, onMudarAparencia, onAlternarDiscreto, salvarConhecidas, onMudarSalvarConhecidas,
-  avisosPush, onMudarAvisoPush, erroDosAvisos, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup, resumoDosCartoes }: Props) {
+  avisosPush, onMudarAvisoPush, pausadoAte, onPausar, manhaSeDesligou, erroDosAvisos, quantidadeDeFixos, categoriasPadrao, categoriasProprias, resumoDosParametros, resumoDoBackup, resumoDosCartoes }: Props) {
   const acompanhar: Item[] = [
     { rota: 'metas', icone: 'alvo', titulo: 'Metas', descricao: 'Quanto falta e quando chega' },
     { rota: 'posso-comprar', icone: 'sacola', titulo: 'Posso comprar?', descricao: 'Para uma compra maior, antes de pagar' },
@@ -127,15 +132,19 @@ export function Ajustes({ discreto, podeInstalar, atualizacao, onProcurarAtualiz
 
       <Grupo titulo="Avisos por notificação">
         {([
-          ['teto', 'Teto de Categoria', 'Quando chegar a 80% ou a 100%'],
-          ['fatura', 'Fechamento da Fatura', 'Três dias antes de fechar'],
-          ['resumo', 'Resumo da semana', 'Domingo às 20h'],
+          ['fimDeSemana', 'Check-in do fim de semana', 'Sexta às 19h, se faltar conferir'],
+          ['fatura', 'Fechamento da Fatura', 'Três dias antes de fechar, às 9h'],
+          ['salario', 'Dia do salário', 'No dia, às 9h'],
+          ['manha', 'Manhã', manhaSeDesligou ? 'Desliguei sozinho depois de duas manhãs sem resposta' : 'Às 9h, só depois de um dia inteiro sem abrir'],
         ] as const).map(([id, titulo, descricao]) => (
           <Linha key={id} icone="sino" titulo={titulo} descricao={descricao} fim={
             <input type="checkbox" role="switch" className="interruptor" aria-label={titulo}
               disabled={!avisosPush} checked={avisosPush?.[id] ?? false} onChange={(e) => onMudarAvisoPush(id, e.target.checked)} />
           } />
         ))}
+        <Linha icone="sino" titulo="Pausar por 7 dias" descricao={pausadoAte ? `Voltam em ${pausadoAte.slice(8, 10)}/${pausadoAte.slice(5, 7)}` : 'O recibo do Apple Pay continua'}
+          fim={<input type="checkbox" role="switch" className="interruptor" aria-label="Pausar avisos por 7 dias" checked={Boolean(pausadoAte)} onChange={(e) => onPausar(e.target.checked)} />} />
+        <p className="ajuste-sub" style={{ margin: '4px 0 12px' }}>No máximo 1 por dia e 2 por semana. Precisa do Apple Pay ligado neste aparelho.</p>
         {erroDosAvisos && <p role="status" className="rotulo">Vou tentar atualizar a agenda quando você abrir o Capi de novo.</p>}
       </Grupo>
 

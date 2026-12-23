@@ -171,7 +171,7 @@ O ritual de até 5 minutos entre sexta às 18h e domingo: conferir com o banco, 
 _Evitar_: revisão semanal
 
 **Aviso**:
-Uma mensagem proativa com número e ação; no máximo 3 por semana.
+Uma mensagem que o Capi agenda: Check-in, Fatura, salário ou manhã. No máximo 1 por dia e 2 por semana. O recibo do pagamento não é um Aviso.
 _Evitar_: notificação (como termo de domínio), alerta
 
 **Parâmetro**:
