@@ -350,14 +350,7 @@ a { color: var(--bl); text-decoration: none; }
 :root[data-tema="escuro"] .chip-pequeno { background: var(--bl); color: #0B1530; }
 
 /* Início: saudação, hero, atalhos e Metas */
-.saudacao { padding: 14px 16px 0 22px; display: flex; align-items: center; gap: 8px; }
-.saudacao-texto { flex: 1; min-width: 0; }
-.saudacao-mes { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; font-family: var(--fonte-titulo); }
-.capi-do-dia { flex: none; width: 112px; height: 112px; border: none; background: none; padding: 0; display: flex; align-items: center; justify-content: center; }
-.capi-do-dia img { max-width: 112px; max-height: 112px; display: block; }
 .hero { position: relative; overflow: hidden; min-height: 190px; margin-top: 16px; }
-.hero-arte { position: absolute; right: -18px; top: 26px; pointer-events: none; }
-.hero > :not(.hero-arte) { position: relative; }
 .numero-hero { font-family: var(--fonte-titulo); font-size: 46px; font-weight: 600; line-height: 1.05; letter-spacing: -0.035em; margin-top: 4px; overflow-wrap: anywhere; }
 .hero-chips { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600; }
 .hero-chips span { padding: 7px 12px; border-radius: 14px; background: rgba(255, 255, 255, .14); }
@@ -373,11 +366,6 @@ a { color: var(--bl); text-decoration: none; }
 .conta-do-dia { margin: 16px 0 0; padding-top: 10px; border-top: 1px solid var(--herotx2); }
 .conta-do-dia > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
 .conta-do-dia dd { margin: 0; text-align: right; white-space: nowrap; }
-.atalhos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.atalho { display: flex; flex-direction: column; align-items: center; gap: 8px; border: none; background: none; padding: 0; color: var(--tx); font-size: 12px; font-weight: 500; text-align: center; line-height: 1.25; }
-.atalho:disabled { opacity: .5; cursor: default; }
-.atalho-icone { width: 54px; height: 54px; border-radius: 27px; background: var(--sf2); display: flex; align-items: center; justify-content: center; }
-.atalho-icone.azul { background: var(--blsf); color: var(--bl); }
 .meta-linha { display: flex; gap: 14px; align-items: center; }
 .meta-icone { width: 48px; height: 48px; flex: none; border-radius: 16px; background: var(--sf2); display: flex; align-items: center; justify-content: center; }
 .meta-icone.azul { background: var(--blsf); color: var(--bl); }
@@ -542,3 +530,18 @@ a { color: var(--bl); text-decoration: none; }
 .lista-de-escolhas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .lista-de-escolhas li + li { border-top: 1px solid var(--ln); }
 .lista-de-escolhas .seletor { width: 138px; flex: none; }
+
+/* Início enxuto: tudo em uma altura de tela */
+.inicio { padding-top: calc(env(safe-area-inset-top) + 6px); padding-bottom: calc(env(safe-area-inset-bottom) + 112px); }
+.fato-da-capi { min-height: 100px; padding: 0 16px 0 22px; display: flex; align-items: center; gap: 8px; }
+.fato-da-capi h1 { flex: 1; min-width: 0; margin: 0; font-family: var(--fonte-titulo); font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.fato-da-capi img { height: 96px; }
+.inicio .hero { margin-top: 6px; min-height: 0; }
+.cartao-com-olho { position: relative; }
+.olho-do-cartao { position: absolute; top: 14px; right: 28px; width: 44px; height: 44px; border: none; border-radius: 22px; background: rgba(255, 255, 255, .12); color: #FFFFFF; display: grid; place-items: center; }
+.ultimos-gastos { padding: 6px 18px 0; }
+.ultimos-gastos > .link { width: 100%; font-size: 15px; }
+.linha-da-fatura { width: calc(100% - 32px); min-height: 64px; margin: 12px 16px 0; padding: 10px 18px; border: none; border-radius: 26px; background: linear-gradient(180deg, var(--ice1), var(--ice2)); color: var(--icetx); display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; }
+.linha-da-fatura > span > span { display: block; }
+.linha-da-fatura > .num { text-align: right; }
+.aviso-educativo { margin: 10px 24px 0; text-align: center; color: var(--tx3); }
